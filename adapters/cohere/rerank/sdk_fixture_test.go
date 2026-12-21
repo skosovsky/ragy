@@ -9,7 +9,7 @@ import (
 	"github.com/skosovsky/ragy/internal/providerhttp"
 )
 
-func newSDK(key, base string, transport providerhttp.Doer) *client.Client {
+func newSDK(key, base string, transport providerhttp.Doer) *SDK {
 	if providerhttp.ValidateAPIKey(key) != nil {
 		return nil
 	}
@@ -25,6 +25,9 @@ func newSDK(key, base string, transport providerhttp.Doer) *client.Client {
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		}
 	}
-	opts = append(opts, client.WithHTTPClient(transport))
-	return client.NewClient(opts...)
+	sdk, err := NewSDK(transport, opts...)
+	if err != nil {
+		panic(err)
+	}
+	return sdk
 }

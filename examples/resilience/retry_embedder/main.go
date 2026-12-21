@@ -78,21 +78,27 @@ type retryEmbedder struct {
 func (r retryEmbedder) Space() rootdense.Space { return r.inner.Space() }
 
 func (r retryEmbedder) Embed(ctx context.Context, texts rootdense.Request) (rootdense.Result, error) {
-	var last error
-	for range r.max {
+	if r.max <= 0 {
+		return rootdense.Result{}, ragy.ErrInvalidArgument
+	}
+	for attempt := 1; ; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return rootdense.Result{}, err
+		}
 		out, err := r.inner.Embed(ctx, texts)
 		if err == nil {
 			return out, nil
 		}
-		if !errors.Is(err, ragy.ErrUnavailable) {
-			return rootdense.Result{}, err
+		out.Embeddings = nil
+		// Stop at the first measured attempt so a retry cannot hide known usage.
+		if attempt == r.max || !errors.Is(err, ragy.ErrUnavailable) || out.Usage.InputTokensKnown ||
+			out.Usage.BilledUnitsKnown {
+			return out, err
 		}
-		last = err
 		select {
 		case <-ctx.Done():
-			return rootdense.Result{}, ctx.Err()
+			return out, ctx.Err()
 		case <-time.After(r.backoff):
 		}
 	}
-	return rootdense.Result{}, last
 }

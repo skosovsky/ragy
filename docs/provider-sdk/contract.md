@@ -4,7 +4,8 @@ Baseline fde95a0a25c597a6f7e168a98cef4a62e8166548. Implement before accepting
 fixtures. SDK pins updated from the public Go module registry on 2026-12-21. OpenAI v3.111.0,
 google.golang.org/genai v1.85.0, cohere-go/v2 v2.20.1.
 
-Host supplies the official SDK client; credentials, endpoint, transport, redirect
+Hosts supply official OpenAI and Gemini clients. For Cohere, hosts use
+`rerank.NewSDK` with their HTTP client and public SDK options. In all cases, credentials, endpoint, transport, redirect
 policy and lifecycle remain host-owned. Adapters neither close nor mutate it.
 OpenAI and Cohere set per-operation public retry options to zero retries/one
 attempt; genai sets per-operation Attempts=1. Hosts must disable HTTP redirects
@@ -27,8 +28,8 @@ remain authoritative and retain prior callback/recovered error identities.
 
 SDK decoding semantics replace the old envelope admission policy. Available
 presence metadata is checked, unknown counters remain unknown; known valid usage
-survives domain rejection. Gemini text and multimodal adapters leave usage
-unknown even when the SDK exposes a prompt token count (SDK-L03). No lossless numeric/source guarantee is made where
+survives domain rejection. Gemini text and multimodal adapters retain a positive
+prompt token count on late errors (SDK-L03). Missing and zero counts are unknown. No lossless numeric/source guarantee is made where
 SDK decoding has already normalized data. Dependency limitations require entries
 in limitations.md with fixtures, version, source link and upgrade recheck.
 

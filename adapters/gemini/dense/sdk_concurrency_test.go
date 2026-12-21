@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"google.golang.org/genai"
 
@@ -104,5 +105,62 @@ func TestSDKTransportFailureClassification(t *testing.T) {
 		!errors.Is(err, cause) || !sdkCause || transport.calls.Load() != 1 ||
 		strings.Contains(err.Error(), "private") || len(result.Embeddings) != 0 || result.Usage.InputTokensKnown {
 		t.Fatalf("result=%#v error=%v attempts=%d SDK cause=%v", result, err, transport.calls.Load(), sdkCause)
+	}
+}
+
+type deadlineTransport struct{ calls atomic.Int32 }
+
+func (d *deadlineTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	d.calls.Add(1)
+	select {
+	case <-req.Context().Done():
+		return nil, req.Context().Err()
+	case <-time.After(3 * time.Second):
+		return nil, errors.New("SDK deadline not applied")
+	}
+}
+
+func TestSDKTransportDeadline(t *testing.T) {
+	// Arrange.
+	transport := &deadlineTransport{}
+	c, err := New(Config{
+		SDK:    newSDK("fixture", "https://fixture.invalid", &http.Client{Transport: transport}),
+		Space:  profile("gemini-embedding-2"),
+		Limits: embedding.Limits{Timeout: 100 * time.Millisecond},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Act.
+	out, err := c.Embed(t.Context(), root.Request{Inputs: []string{"text"}, Purpose: embedding.Query})
+	// Assert.
+	if !errors.Is(err, context.DeadlineExceeded) || transport.calls.Load() != 1 || len(out.Embeddings) != 0 ||
+		out.Usage.InputTokensKnown {
+		t.Fatalf("err=%v attempts=%d usage=%+v", err, transport.calls.Load(), out.Usage)
+	}
+}
+
+func TestResponseCapRetainsUsage(t *testing.T) {
+	// Arrange.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"embeddings":[{"values":[1,2]}],"usageMetadata":{"promptTokenCount":7}}`)
+	}))
+	t.Cleanup(server.Close)
+	c, err := New(
+		Config{
+			SDK:    newSDK("fixture", server.URL, nil),
+			Space:  profile("gemini-embedding-2"),
+			Limits: embedding.Limits{MaxResponseBytes: 1},
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Act.
+	out, err := c.Embed(t.Context(), root.Request{Inputs: []string{"text"}, Purpose: embedding.Query})
+	// Assert.
+	if !errors.Is(err, ragy.ErrProtocol) || len(out.Embeddings) != 0 || !out.Usage.InputTokensKnown ||
+		out.Usage.InputTokens != 7 {
+		t.Fatalf("err=%v usage=%+v", err, out.Usage)
 	}
 }

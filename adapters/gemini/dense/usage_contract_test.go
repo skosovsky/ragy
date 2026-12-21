@@ -13,13 +13,11 @@ import (
 	"github.com/skosovsky/ragy/embedding"
 )
 
-func TestRejectedPayloadLeavesUsageUnknown(t *testing.T) {
+func TestRejectedPayloadRetainsUsage(t *testing.T) {
 	for _, body := range []string{
+		`{"embeddings":[{"values":[1]}],"usageMetadata":{"promptTokenCount":7}}`,
 		`{"embeddings":[],"usageMetadata":{"promptTokenCount":7}}`,
 		`{"embeddings":[{"values":[]}],"usageMetadata":{"promptTokenCount":7}}`,
-		`{"embeddings":[{"values":"malformed"}],"usageMetadata":{"promptTokenCount":7}}`,
-		`{"embeddings":[{"values":[1e100]}],"usageMetadata":{"promptTokenCount":7}}`,
-		`{"embeddings":"malformed","usageMetadata":{"promptTokenCount":7}}`,
 		`{"model":123,"embeddings":[],"usageMetadata":{"promptTokenCount":7}}`,
 		`{"model":"contradictory","embeddings":[],"usageMetadata":{"promptTokenCount":7}}`,
 	} {
@@ -42,8 +40,8 @@ func TestRejectedPayloadLeavesUsageUnknown(t *testing.T) {
 				root.Request{Inputs: []string{"text"}, Purpose: embedding.Query},
 			)
 			// Assert.
-			if !errors.Is(err, ragy.ErrProtocol) || len(out.Embeddings) != 0 || out.Usage.InputTokensKnown ||
-				out.Usage.InputTokens != 0 ||
+			if !errors.Is(err, ragy.ErrProtocol) || len(out.Embeddings) != 0 || !out.Usage.InputTokensKnown ||
+				out.Usage.InputTokens != 7 ||
 				calls != 1 {
 				t.Fatalf("usage: %#v %v calls=%d", out, err, calls)
 			}
@@ -53,6 +51,10 @@ func TestRejectedPayloadLeavesUsageUnknown(t *testing.T) {
 
 func TestRejectedEnvelopeDoesNotInventUsage(t *testing.T) {
 	for _, body := range []string{
+		`{"embeddings":[{"values":"malformed"}],"usageMetadata":{"promptTokenCount":7}}`,
+		`{"embeddings":[{"values":[1e100]}],"usageMetadata":{"promptTokenCount":7}}`,
+		`{"embeddings":"malformed","usageMetadata":{"promptTokenCount":7}}`,
+		`{"embeddings":[{"values":[1,2]}],"usageMetadata":{"promptTokenCount":-1}}`,
 		`{"embeddings":[]}`,
 		`{"embeddings":[],"usageMetadata":{"promptTokenCount":-1}}`,
 		`{"embeddings":[],"usageMetadata":{"promptTokenCount":7}} trailing`,

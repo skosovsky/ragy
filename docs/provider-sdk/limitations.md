@@ -8,11 +8,17 @@ below are evidence, not claims that an issue was filed. No live certification.
 |---|---|---|---|
 | SDK-L01 | OpenAI v3.111.0, genai v1.85.0, Cohere v2.20.1 / all | Very large JSON whitespace, discarded/unknown fields: public DTO serialization differs from wire; genai request serialization is not public | MaxRequest/ResponseBytes bound public representations, not wire/peak allocation. Existing bounded tests test representation admission. Host owns transport resource policy, no capture parser |
 | SDK-L02 | OpenAI v3.111.0 / embeddings & chat | Valid first envelope followed by `{}`; duplicate `choices` | SDK accepts first/trailing envelope, duplicate members normalized. Valid exposed usage survives domain rejection. `TestAdversarialResponses/trailing`, `TestResponseFailuresPreserveKnownUsageWithoutRetry/duplicate-envelope`; no strict provider-envelope promise. Domain content/schema still reject duplicates |
-| SDK-L03 | genai v1.85.0 / text & multimodal | `usageMetadata.promptTokenCount:7`, contradictory model, embedding shape | The SDK exposes the positive count (`TestSDKEmbeddingUsageMetadata`). The adapter still reports Unknown (`TestAdapterUnknownUsageAndUnverifiedFields`). Model and revision remain host attestations. |
-| SDK-L04 | Cohere v2.20.1 / rerank | search_units=9007199254740993 | float64 DTO observes 9007199254740992. No lossless accounting guarantee; reject negative/fractional/nonfinite/int64 overflow, retain observable integral units. `TestSDKL04BillingPrecision` |
+| SDK-L03 | genai v1.85.0 / text & multimodal | `usageMetadata.promptTokenCount:7`, contradictory model, embedding shape | The SDK exposes the positive count (`TestSDKEmbeddingUsageMetadata`). Both routes preserve the positive count (`TestUpstreamGeminiUsage`). Missing and zero remain unknown. Negative counts fail protocol validation. Model and revision remain host attestations. |
+| SDK-L04 | Cohere v2.20.1 / rerank | search_units=9007199254740993 | float64 DTO observes 9007199254740992. Reject negative, fractional, nonfinite and ambiguous values ≥ 2^53 with ErrProtocol and unknown billing (`TestBillingAdmission`). `TestSDKL04BillingPrecision` |
 | SDK-L05 | Cohere v2.20.1 / rerank | results:[{}] | Scalar absence becomes index=0/score=0; SDK exposes no public presence metadata. Zero may be valid, adapter cannot distinguish. `TestSDKL05AbsentScalars`; other cardinality/index/finite checks remain enforced |
 | SDK-L06 | OpenAI v3.111.0 / structured | Cancel in transport before returning headers | The SDK closes the body. `TestStructuredContextTransport/headers_cancel` requires one close and one request. |
 | SDK-L07 | OpenAI v3.111.0 / all | custom/prefix/// and custom%2F base URLs | SDK preserves triple slashes; escaped slash base resolves to root chat path. `TestProviderBaseURLPolicy`; host must use ordinary trailing-slash URL and verify custom routing |
+
+Cohere v2.20.1 [retry handling](https://github.com/cohere-ai/cohere-go/blob/v2.20.1/internal/retrier.go)
+sleeps even on the last attempt for HTTP 408, 429 and 5xx. The host transport is
+wrapped in NewSDK to close those responses and return a typed status without reading
+the body or waiting for Retry-After. See TestRetriableResponseDeadline. Recheck
+this behavior on upgrade. Hosts remain responsible for context-aware HTTP clients.
 
 Sources (public pinned SDK source):
 [OpenAI request execution](https://github.com/openai/openai-go/blob/v3.111.0/internal/requestconfig/requestconfig.go),

@@ -12,7 +12,7 @@ import (
 	"github.com/skosovsky/ragy/retrieval"
 )
 
-func TestNewRejectsEmptyAPIKey(t *testing.T) {
+func TestNewRejectsMissingSDK(t *testing.T) {
 	if _, err := New[contracttest.StructMeta](Config{Model: "rerank-v3.5"}); err == nil {
 		t.Fatal("New() error = nil, want error")
 	} else if !errors.Is(err, ragy.ErrInvalidArgument) {

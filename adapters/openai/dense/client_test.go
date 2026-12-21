@@ -270,3 +270,29 @@ func TestUnsupportedDimension(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSDKL01ResponseRepresentationBound(t *testing.T) {
+	// Arrange. Both padding and an unmodeled field exceed the DTO cap.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(
+			[]byte(
+				strings.Repeat(
+					" ",
+					4096,
+				) + `{"unused":"` + strings.Repeat(
+					"x",
+					4096,
+				) + `","data":[{"index":0,"embedding":[1,2]}],"usage":{"prompt_tokens":7}}`,
+			),
+		)
+	}))
+	t.Cleanup(server.Close)
+	c := testClient(t, server.URL, embedding.Limits{MaxResponseBytes: 2048})
+	// Act.
+	out, err := c.Embed(t.Context(), rootdense.Request{Inputs: []string{"test"}, Purpose: embedding.Query})
+	// Assert.
+	if err != nil || len(out.Embeddings) != 1 || !out.Usage.InputTokensKnown || out.Usage.InputTokens != 7 {
+		t.Fatalf("result=%+v err=%v", out, err)
+	}
+}

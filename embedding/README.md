@@ -2,9 +2,9 @@
 
 For OpenAI/Gemini/Cohere, the [SDK contract](../docs/provider-sdk/contract.md)
 and [limitations](../docs/provider-sdk/limitations.md) supersede the legacy HTTP
-transport/envelope/wire-byte promises below. Host injects SDK clients; per-call SDK
+transport/envelope/wire-byte promises below. Hosts inject SDK clients (use rerank.NewSDK for Cohere), per-call SDK
 retries are disabled, host owns redirects/transport retries and lifecycle. Gemini
-embedding adapters report Unknown even when genai v1.85.0 exposes
+embedding adapters retain positive values of
 `usageMetadata.promptTokenCount` (SDK-L03). Cohere integer
 billing precision is SDK float64-limited. No envelope reparsing/capture fallback.
 The legacy transport policy below still applies to the inventory-exempt Jina
@@ -44,8 +44,8 @@ checked. Missing counters stay unknown with zero values; no estimates, inferred
 billing or price tables. Invalid counters reject protocol and do not become known.
 Unreadable, truncated or malformed JSON never becomes usage evidence. OpenAI uses
 prompt_tokens and Jina uses total_tokens. Billed units remain unknown.
-Gemini text and multimodal adapters return `InputTokensKnown=false` on success,
-rejection and cancellation. A zero value here does not mean zero consumption. Cohere observes search_units independently of ranked-result admission.
+Gemini text and multimodal adapters preserve decoded positive token counts on
+rejection and late cancellation. Missing and zero counters remain unknown. A zero value here does not mean zero consumption. Cohere observes search_units independently of ranked-result admission.
 Cohere input/prefix retained with error is not reranked success; inspect the error
 and protected delivery before using scores. Prices and billing reconciliation are
 host-owned.

@@ -173,32 +173,41 @@ func (c *Client) materialize(
 	inputCount int,
 	response genai.EmbedContentResponse,
 ) (dense.Result, error) {
-	// SDK-L03: genai exposes UsageMetadata. This adapter still returns unknown usage.
-	// No counter inference or alternate envelope parser is permitted.
+	// SDK-L03. Observe the decoded batch once before any delivery gate.
+	var count int64
+	if response.UsageMetadata != nil {
+		count = int64(response.UsageMetadata.PromptTokenCount)
+	}
+	var result dense.Result
+	if count > 0 {
+		result.Usage.InputTokens = count
+		result.Usage.InputTokensKnown = true
+	}
 	if err := ctx.Err(); err != nil {
-		return dense.Result{}, err
+		return result, err
+	}
+	if count < 0 {
+		return result, ragy.ErrProtocol
 	}
 	if err := providerpolicy.Size(response, c.limits.MaxResponseBytes, ragy.ErrProtocol); err != nil {
-		return dense.Result{}, err
+		return result, err
 	}
 	if len(response.Embeddings) != inputCount {
-		return dense.Result{}, ragy.ErrProtocol
+		return result, ragy.ErrProtocol
 	}
-	result := dense.Result{
-		Embeddings: make([]dense.Embedding, inputCount),
-		Usage:      embedding.Usage{InputTokens: 0, InputTokensKnown: false, BilledUnits: 0, BilledUnitsKnown: false},
-	}
+	vectors := make([]dense.Embedding, inputCount)
 	for i, item := range response.Embeddings {
 		if err := ctx.Err(); err != nil {
-			return dense.Result{}, err
+			return result, err
 		}
 		if item == nil || c.space.ValidateVector(item.Values) != nil {
-			return dense.Result{}, ragy.ErrProtocol
+			return result, ragy.ErrProtocol
 		}
-		result.Embeddings[i] = dense.Embedding{Space: c.space, Vector: item.Values}
+		vectors[i] = dense.Embedding{Space: c.space, Vector: item.Values}
 	}
 	if err := ctx.Err(); err != nil {
-		return dense.Result{}, err
+		return result, err
 	}
+	result.Embeddings = vectors
 	return result, nil
 }

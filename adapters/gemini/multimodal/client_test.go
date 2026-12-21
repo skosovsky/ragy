@@ -84,8 +84,8 @@ func TestIntegrationSDKGeminiMultimodal(t *testing.T) {
 	}
 	if len(result.Embeddings) != 2 || result.Embeddings[1].Vector[0] != 3 ||
 		result.Embeddings[0].Space != client.Space() ||
-		result.Usage.InputTokensKnown ||
-		result.Usage.InputTokens != 0 {
+		!result.Usage.InputTokensKnown ||
+		result.Usage.InputTokens != 11 || result.Usage.BilledUnitsKnown {
 		t.Fatalf("result=%+v", result)
 	}
 }

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"net/url"
+
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -28,7 +28,7 @@ import (
 const DefaultBaseURL = "https://api.cohere.com"
 
 type Config struct {
-	SDK    *cohereclient.Client
+	SDK    *SDK
 	Model  string
 	Limits embedding.Limits
 }
@@ -40,7 +40,7 @@ type Client[TMeta any] struct {
 
 // New constructs a reranker.
 func New[TMeta any](cfg Config) (*Client[TMeta], error) {
-	if cfg.SDK == nil || cfg.SDK.V2 == nil || strings.TrimSpace(cfg.Model) == "" || !utf8.ValidString(cfg.Model) {
+	if cfg.SDK == nil || cfg.SDK.client == nil || strings.TrimSpace(cfg.Model) == "" || !utf8.ValidString(cfg.Model) {
 		return nil, ragy.ErrInvalidArgument
 	}
 	limits, err := cfg.Limits.Resolve()
@@ -50,7 +50,7 @@ func New[TMeta any](cfg Config) (*Client[TMeta], error) {
 	if len(cfg.Model) > limits.MaxInputBytes {
 		return nil, ragy.ErrInvalidArgument
 	}
-	return &Client[TMeta]{model: cfg.Model, sdk: cfg.SDK, limits: limits}, nil
+	return &Client[TMeta]{model: cfg.Model, sdk: cfg.SDK.client, limits: limits}, nil
 }
 
 // Result retains the ordinary retrieval result and observed provider accounting.
@@ -88,8 +88,6 @@ func (c *Client[TMeta]) postRerank(
 	query string,
 	payloadDocs []string,
 ) (*cohere.V2RerankResponse, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.limits.Timeout)
-	defer cancel()
 	topN := len(payloadDocs)
 	//nolint:exhaustruct_v5 // SDK options outside the complete-ranking domain profile remain omitted.
 	body := &cohere.V2RerankRequest{Model: c.model, Query: query, Documents: payloadDocs, TopN: &topN}
@@ -100,15 +98,17 @@ func (c *Client[TMeta]) postRerank(
 	decoded, err := c.sdk.V2.Rerank(ctx, body, option.WithMaxAttempts(1))
 	// SDK-L08: typed decode failure exposes no completed usage DTO.
 	if err != nil {
-		status := 0
-		if apiErr, ok := errors.AsType[*core.APIError](err); ok {
-			status = apiErr.StatusCode
-		} else {
-			if _, ok := errors.AsType[*url.Error](err); !ok {
-				status = 200
-			}
+		if _, ok := errors.AsType[*transportError](err); ok {
+			return nil, providerpolicy.Failure(ctx, err, 0)
 		}
-		return nil, providerpolicy.Failure(ctx, err, status)
+		if apiErr, ok := errors.AsType[*core.APIError](err); ok {
+			return nil, providerpolicy.Failure(ctx, err, apiErr.StatusCode)
+		}
+		class := ragy.ErrProtocol
+		if gateErr := ctx.Err(); gateErr != nil {
+			class = gateErr
+		}
+		return nil, &providerpolicy.SDKError{Class: class, Cause: err}
 	}
 	return decoded, nil
 }
@@ -175,6 +175,11 @@ func (c *Client[TMeta]) RerankWithUsage(
 	query string,
 	rs retrieval.ResultSet[TMeta],
 ) (Result[TMeta], error) {
+	if c != nil && c.sdk != nil {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, c.limits.Timeout)
+		defer cancel()
+	}
 	var usage embedding.Usage
 	docs, err := c.rerank(ctx, read, query, rs, &usage)
 	docs, err = retrieval.DeliverRead(ctx, read, docs, err, retrieval.ResolverFor(rs))
@@ -254,10 +259,10 @@ var _ retrieval.QueryReranker[any] = (*Client[any])(nil)
 
 func readRerankUsage(decoded *cohere.V2RerankResponse) (embedding.Usage, error) {
 	var usage embedding.Usage
-	// SDK-L04: float64 counters cannot promise lossless integer precision.
+	// SDK-L04: 2^53 and 2^53+1 decode to the same float64. Reject ambiguous counts.
 	if decoded.Meta != nil && decoded.Meta.BilledUnits != nil && decoded.Meta.BilledUnits.SearchUnits != nil {
 		value := *decoded.Meta.BilledUnits.SearchUnits
-		if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 || value >= float64(math.MaxInt64) ||
+		if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 || value >= 1<<53 ||
 			math.Trunc(value) != value {
 			return usage, ragy.ErrProtocol
 		}

@@ -216,3 +216,83 @@ func transportHandler(mode string, calls *atomic.Int64) http.HandlerFunc {
 		}
 	}
 }
+
+func TestBillingAdmission(t *testing.T) {
+	const valid = `[{"index":0,"relevance_score":1},{"index":1,"relevance_score":0}]`
+	for _, tc := range []struct {
+		name, units, results string
+		known, ok            bool
+		want                 int64
+	}{
+		{"safe", "9007199254740991", valid, true, true, 9007199254740991},
+		{"ambiguous", "9007199254740992", valid, false, false, 0},
+		{"rounded", "9007199254740993", valid, false, false, 0},
+		{"typed", "7", `[{"index":0,"relevance_score":"bad"}]`, false, false, 0},
+		{"cardinality", "7", `[]`, true, false, 7},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			var attempts atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				attempts.Add(1)
+				_, _ = io.WriteString(
+					w,
+					`{"results":`+tc.results+`,"meta":{"billed_units":{"search_units":`+tc.units+`}}}`,
+				)
+			}))
+			t.Cleanup(server.Close)
+			client, err := New[struct{}](Config{SDK: newSDK("key", server.URL, nil), Model: "fixture-model"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Act.
+			out, err := client.RerankWithUsage(t.Context(), retrieval.UnrestrictedRead(), "query", fixtureDocs())
+			// Assert.
+			if attempts.Load() != 1 || (err == nil) != tc.ok || out.Usage.BilledUnitsKnown != tc.known ||
+				out.Usage.BilledUnits != tc.want ||
+				(!tc.ok && tc.results == valid && !errors.Is(err, ragy.ErrProtocol)) {
+				t.Fatalf("attempts=%d usage=%+v err=%v", attempts.Load(), out.Usage, err)
+			}
+		})
+	}
+}
+
+func TestSDKL01ResponseRepresentationBound(t *testing.T) {
+	// Arrange. Simulate a provider returning only a prefix in its document field.
+	text := strings.Repeat("x", 8192)
+	docs := retrieval.NewResultSet([]retrieval.Document[struct{}]{{ID: "a", Content: text}}, nil)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Documents []string `json:"documents"`
+		}
+		if err := json.NewDecoder(r.Body).
+			Decode(&req); err != nil || len(req.Documents) != 1 ||
+			req.Documents[0] != text {
+			t.Error("expected entire host document")
+		}
+		_, _ = io.WriteString(
+			w,
+			strings.Repeat(
+				" ",
+				4096,
+			)+`{"unused":"ignored","results":[{"index":0,"relevance_score":1,"document":{"text":"x"}}]}`,
+		)
+	}))
+	t.Cleanup(server.Close)
+	c, err := New[struct{}](
+		Config{
+			SDK:    newSDK("key", server.URL, nil),
+			Model:  "fixture-model",
+			Limits: embedding.Limits{MaxResponseBytes: 2048},
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Act.
+	out, err := c.RerankWithUsage(t.Context(), retrieval.UnrestrictedRead(), "query", docs)
+	// Assert.
+	if err != nil || out.Documents.Len() != 1 || out.Documents.Documents()[0].Content != text {
+		t.Fatalf("host content lost: %v", err)
+	}
+}

@@ -45,7 +45,7 @@ func TestSDKL08DecodeBarrier(t *testing.T) {
 	t.Cleanup(server.Close)
 	sdk := newSDK("fixture", server.URL, nil)
 	// Act: real SDK local HTTP fixture, no alternate envelope parser.
-	dto, err := sdk.V2.Rerank(
+	dto, err := sdk.client.V2.Rerank(
 		context.Background(),
 		&cohere.V2RerankRequest{Model: "fixture-model", Query: "query", Documents: []string{"text"}},
 	)

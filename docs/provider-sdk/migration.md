@@ -35,21 +35,30 @@ encoder, err := dense.New(dense.Config{SDK:sdk, Space:space, Limits:limits})
 ```
 
 Use the same Config for multimodal with model `gemini-embedding-2`. URL now excludes
-`/v1beta`: SDK adds APIVersion. Gemini `DefaultBaseURL` now equals the SDK origin. Inline bytes/MIME/order are preserved. Tokens are
-Unknown in the adapter even when genai v1.85.0 exposes a positive PromptTokenCount.
+`/v1beta`: SDK adds APIVersion. Gemini `DefaultBaseURL` now equals the SDK origin. Inline bytes/MIME/order are preserved. Allow /v1 by default or select /v1beta explicitly as above.
+Inspect Usage even on errors. Positive PromptTokenCount survives late rejection.
+Missing and zero counts are unknown. A negative count fails protocol validation.
 
-Cohere:
+For Cohere, replace the prebuilt client with `rerank.NewSDK`. Pass your HTTP client
+and the same public options for authentication, headers and endpoint. This constructor
+sets the transport and attempt limit last. On 408, 429 and 5xx the transport closes the
+body and returns a core.APIError with status and headers immediately. It skips the
+SDK retry delay and does not decode the error body. Other responses use SDK decoding.
+Omit WithHTTPHeader when there are no headers. Passing a nil header map is invalid.
+Timeout covers decoding, response close and delivery. A late timeout suppresses
+the ranking and retains billing already decoded. A failed HTTP call without a
+response returns ErrUnavailable and preserves the private transport cause.
 
 ```go
-sdk := cohereclient.NewClient(cohereclient.WithToken(key),
-    cohereclient.WithHTTPClient(httpClient), cohereclient.WithMaxAttempts(1),
+sdk, err := rerank.NewSDK(httpClient, cohereclient.WithToken(key),
     cohereclient.WithBaseURL("https://api.cohere.com"))
+if err != nil { return err }
 ranker, err := rerank.New[Meta](rerank.Config{SDK:sdk, Model:model, Limits:limits})
 ```
 
 URL excludes `/v2`: V2.Rerank adds it. `rerank.DefaultBaseURL` now equals the SDK origin. All-document top_n is explicit; host selects
 final top-N. Partial responses reject and preserve observable billing. Scores are
-model-native, not probabilities. SDK billing float precision is limited.
+model-native, not probabilities. Reject documents above a host-defined limit before dispatch to avoid silent truncation. Search units ≥ 2^53 yield ErrProtocol and unknown billing.
 
 Host owns credentials, SDK/HTTP client, endpoints, transport and lifecycle. Do not
 mutate borrowed clients while calls run. Adapter overrides SDK retries per call
