@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 
+	ragy "github.com/skosovsky/ragy"
 	"github.com/skosovsky/ragy/access"
 )
 
@@ -42,3 +43,12 @@ type callbackError struct {
 func (*callbackError) Error() string          { return "protected callback failure" }
 func (e *callbackError) Unwrap() error        { return e.gate }
 func (e *callbackError) Is(target error) bool { return errors.Is(e.callback, target) }
+
+// Projection protects metadata carried by a failed scoped encoder. Only the
+// public protocol classification and [errors.Is] matches cross the boundary.
+func Projection(read access.Binding, err error) error {
+	if err == nil || !read.IsScoped() {
+		return err
+	}
+	return Join(access.NonSkippable(ragy.ErrProtocol), err)
+}

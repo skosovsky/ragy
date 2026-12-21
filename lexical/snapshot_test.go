@@ -182,3 +182,21 @@ func assertCloneProtection(t *testing.T, err error) {
 		t.Fatal("clone callback bypassed freshness gate", err)
 	}
 }
+
+func TestSnapshotRejectsDuplicateAdmittedIDs(t *testing.T) {
+	// Arrange.
+	schema, read := newSnapshotRead(t)
+	doc := retrieval.Document[snapshotMeta]{ID: "1", Content: "needle", Meta: snapshotMeta{Tenant: "a"}}
+
+	// Act.
+	snapshot, err := lexical.NewBM25Snapshot(
+		t.Context(), schema, lexical.Config[snapshotMeta]{SearchFields: []string{"content"}}, read,
+		[]retrieval.Document[snapshotMeta]{doc, doc},
+		func(meta snapshotMeta) (snapshotMeta, error) { return meta, nil },
+	)
+
+	// Assert.
+	if snapshot != nil || !errors.Is(err, ragy.ErrInvalidArgument) {
+		t.Fatal("duplicate in admitted corpus", err)
+	}
+}

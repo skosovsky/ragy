@@ -16,7 +16,7 @@ import (
 )
 
 type boundaryCodec struct {
-	retrieval.MetadataCodec[metadata]
+	retrieval.MetadataEncoder[metadata]
 
 	active  bool
 	calls   int
@@ -24,7 +24,7 @@ type boundaryCodec struct {
 }
 
 func (c *boundaryCodec) Encode(meta metadata) (filter.RawAttributes, error) {
-	attrs, err := c.MetadataCodec.Encode(meta)
+	attrs, err := c.MetadataEncoder.Encode(meta)
 	if c.active {
 		c.calls++
 		if c.trigger != nil {
@@ -51,7 +51,7 @@ func runManagedBoundary(t *testing.T, warm, revoke, fail bool) {
 	// Arrange: two published sources yield two authorized candidates.
 	codec := &boundaryCodec{}
 	f := newFixtureWithCodec(t, codec)
-	codec.MetadataCodec = retrieval.NewJSONCodec[metadata](f.schema)
+	codec.MetadataEncoder = retrieval.NewJSONCodec[metadata](f.schema)
 	for _, source := range []string{"policy", "faq"} {
 		plan, records := sourcePlan(source+"1", source, "r1", "")
 		f.ingest(t, plan, records, true)
@@ -98,7 +98,7 @@ func TestManagedNormalRankingAcrossCacheMissAndHit(t *testing.T) {
 	// Arrange: same pinned complete predicate and two published source records.
 	codec := &boundaryCodec{}
 	f := newFixtureWithCodec(t, codec)
-	codec.MetadataCodec = retrieval.NewJSONCodec[metadata](f.schema)
+	codec.MetadataEncoder = retrieval.NewJSONCodec[metadata](f.schema)
 	for _, source := range []string{"policy", "faq"} {
 		plan, records := sourcePlan(source+"1", source, "r1", "")
 		f.ingest(t, plan, records, true)
@@ -125,7 +125,7 @@ func TestManagedCloneFailureAndRevocationStopsMissAndHit(t *testing.T) {
 			// Arrange: codec only counts; the first payload clone revokes and fails.
 			codec := &boundaryCodec{}
 			f := newFixtureWithCodec(t, codec)
-			codec.MetadataCodec = retrieval.NewJSONCodec[metadata](f.schema)
+			codec.MetadataEncoder = retrieval.NewJSONCodec[metadata](f.schema)
 			for _, source := range []string{"policy", "faq"} {
 				plan, records := sourcePlan(source+"1", source, "r1", "")
 				f.ingest(t, plan, records, true)
@@ -154,5 +154,29 @@ func TestManagedCloneFailureAndRevocationStopsMissAndHit(t *testing.T) {
 				t.Fatal(result.Documents(), err, f.copies, codec.calls)
 			}
 		})
+	}
+}
+
+type managedEncodingError struct{ meta metadata }
+
+func (*managedEncodingError) Error() string { return "private metadata" }
+
+func TestManagedEncodingFailure(t *testing.T) {
+	// Arrange.
+	codec := &boundaryCodec{}
+	f := newFixtureWithCodec(t, codec)
+	codec.MetadataEncoder = retrieval.NewJSONCodec[metadata](f.schema)
+	plan, records := sourcePlan("p1", "policy", "r1", "")
+	f.ingest(t, plan, records, true)
+	read := f.pin(t)
+	cause := &managedEncodingError{meta: metadata{Tenant: "b"}}
+	codec.active = true
+	codec.trigger = func() error { return cause }
+	// Act.
+	rs, err := f.adapter.Retrieve(t.Context(), query(read))
+	// Assert.
+	var exposed *managedEncodingError
+	if !rs.IsEmpty() || !access.IsProtectionFailure(err) || !errors.Is(err, cause) || errors.As(err, &exposed) {
+		t.Fatal("managed encoding failure")
 	}
 }

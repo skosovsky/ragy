@@ -4,7 +4,7 @@ import "github.com/skosovsky/ragy/filter"
 
 // MatchDocument evaluates a filter condition against document metadata via codec.
 func MatchDocument[TMeta any](
-	codec MetadataCodec[TMeta],
+	codec MetadataEncoder[TMeta],
 	doc Document[TMeta],
 	cond filter.Condition,
 ) (bool, error) {

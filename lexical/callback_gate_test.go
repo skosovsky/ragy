@@ -15,7 +15,7 @@ import (
 )
 
 type boundaryCodec struct {
-	retrieval.MetadataCodec[snapshotMeta]
+	retrieval.MetadataEncoder[snapshotMeta]
 
 	trigger func() error
 	calls   int
@@ -24,7 +24,7 @@ type boundaryCodec struct {
 
 func (c *boundaryCodec) Encode(meta snapshotMeta) (filter.RawAttributes, error) {
 	c.calls++
-	attrs, err := c.MetadataCodec.Encode(meta)
+	attrs, err := c.MetadataEncoder.Encode(meta)
 	if c.calls == c.at {
 		return attrs, c.trigger()
 	}
@@ -83,7 +83,7 @@ func runSnapshotBoundary(t *testing.T, phase string, revoke, fail bool) {
 	schema, read := newBoundaryRead(t, &revoked)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	codec := &boundaryCodec{MetadataCodec: retrieval.NewJSONCodec[snapshotMeta](schema), at: 1}
+	codec := &boundaryCodec{MetadataEncoder: retrieval.NewJSONCodec[snapshotMeta](schema), at: 1}
 	codec.trigger = func() error {
 		if revoke {
 			revoked = true
@@ -192,7 +192,7 @@ func TestSnapshotNormalRankingAfterScopedBuild(t *testing.T) {
 func TestSnapshotCodecProtectionDropsEarlierCandidateBeforeCloning(t *testing.T) {
 	// Arrange: the second codec explicitly denies without mutating the binding.
 	schema, read := newSnapshotRead(t)
-	codec := &boundaryCodec{MetadataCodec: retrieval.NewJSONCodec[snapshotMeta](schema)}
+	codec := &boundaryCodec{MetadataEncoder: retrieval.NewJSONCodec[snapshotMeta](schema)}
 	clones := 0
 	snapshot, err := lexical.NewBM25Snapshot(
 		t.Context(),
@@ -220,5 +220,34 @@ func TestSnapshotCodecProtectionDropsEarlierCandidateBeforeCloning(t *testing.T)
 		codec.calls != 2 ||
 		clones != 0 {
 		t.Fatal(result.Documents(), err, codec.calls, clones)
+	}
+}
+
+type snapshotEncodingError struct{ meta snapshotMeta }
+
+func (*snapshotEncodingError) Error() string { return "private metadata" }
+
+func TestSnapshotEncodingFailure(t *testing.T) {
+	for _, at := range []int{1, 2} {
+		// Arrange.
+		schema, read := newSnapshotRead(t)
+		meta := snapshotMeta{Tenant: "a"}
+		cause := &snapshotEncodingError{meta: meta}
+		codec := &boundaryCodec{
+			MetadataEncoder: retrieval.NewJSONCodec[snapshotMeta](schema),
+			at:              at,
+			trigger:         func() error { return cause },
+		}
+		// Act.
+		snapshot, err := lexical.NewBM25Snapshot(t.Context(), schema,
+			lexical.Config[snapshotMeta]{SearchFields: []string{"content", "tenant"}, Codec: codec}, read,
+			[]retrieval.Document[snapshotMeta]{{ID: "a", Content: "needle", Meta: meta}},
+			func(m snapshotMeta) (snapshotMeta, error) { return m, nil })
+		// Assert.
+		var exposed *snapshotEncodingError
+		if snapshot != nil || !access.IsProtectionFailure(err) || !errors.Is(err, cause) || errors.As(err, &exposed) ||
+			codec.calls != at {
+			t.Errorf("encoding failure at callback %d", at)
+		}
 	}
 }

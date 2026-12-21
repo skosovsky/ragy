@@ -110,7 +110,7 @@ func (a *Adapter[TMeta]) buildSnapshot(
 			return nil, readfailure.Join(gateErr, matchErr)
 		}
 		if matchErr != nil {
-			return nil, matchErr
+			return nil, readfailure.Projection(prepared.Read, matchErr)
 		}
 		if !allowed {
 			continue

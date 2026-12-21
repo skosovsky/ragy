@@ -54,3 +54,13 @@ TopK bounds delivery, not postings, scoring or ranking work. Threshold is applie
 by terminal composition; the raw BM25 backend ignores it. Graph/Vector options
 carry no BM25 scoring semantics. No scoring/cache/clone optimization is claimed by
 these cancellation checkpoints.
+
+Use a unique document ID across the index, even when a resolver groups several
+records under one merge key. A duplicate aborts the rebuild. See the
+[ownership and migration guide](../docs/ownership.md#bm25-document-identity).
+
+Local metadata filtering needs only `retrieval.MetadataEncoder.Encode`.
+Omit `Config.Codec` for the schema-aware JSON default. A scoped filter cannot
+establish access if encoding fails. The read then returns a protection error
+and no documents, including any earlier matches. Unrestricted queries retain
+the partial projection contract. Storage adapters still need a two-way codec.

@@ -37,7 +37,7 @@ type Config[TMeta any] struct {
 	Parameters   *BM25Parameters
 	Resolver     retrieval.IdentityResolver[TMeta]
 	// Codec overrides metadata codec for filter matching. Defaults to JSONCodec when nil.
-	Codec retrieval.MetadataCodec[TMeta]
+	Codec retrieval.MetadataEncoder[TMeta]
 }
 
 // BM25Index is a thread-safe in-memory BM25 lexical index.
@@ -49,7 +49,7 @@ type BM25Index[TMeta any] struct {
 	tokenizer               Tokenizer
 	synonyms                SynonymMap
 	resolver                retrieval.IdentityResolver[TMeta]
-	codec                   retrieval.MetadataCodec[TMeta]
+	codec                   retrieval.MetadataEncoder[TMeta]
 	docs                    map[string]retrieval.Document[TMeta]
 	docLengths              map[string]int
 	avgLength               float64
@@ -110,7 +110,10 @@ func NewBM25Index[TMeta any](
 	}, nil
 }
 
-// Index replaces all documents atomically. A failed rebuild preserves the old index.
+// Index replaces all documents atomically. Each nonempty Document.ID must be
+// unique across the entire index, including different tenants. Duplicate IDs
+// return [ragy.ErrInvalidArgument]. A failed rebuild preserves the old index.
+// The resolver only controls merging. Use [BM25Index.Upsert] to replace one ID.
 // Rebuilds and Upsert are serialized; readers see a complete published snapshot.
 func (idx *BM25Index[TMeta]) Index(docs []retrieval.Document[TMeta]) error {
 	idx.mu.Lock()
@@ -129,10 +132,19 @@ func (idx *BM25Index[TMeta]) Index(docs []retrieval.Document[TMeta]) error {
 		postings:                make(map[string]map[string]int),
 	}
 
-	for _, doc := range docs {
-		if err := retrieval.ValidateDocument(doc); err != nil {
-			return ragy.WrapProjectionError(err, "bm25 index validate")
+	// Reserve IDs before calling host encoders or tokenizers. Each successful
+	// upsert replaces its placeholder length before the snapshot is published.
+	for i := range docs {
+		id := docs[i].ID
+		if id == "" {
+			continue // ValidateDocument reports ErrMissingID during indexing.
 		}
+		if _, duplicate := staged.docLengths[id]; duplicate {
+			return fmt.Errorf("%w: duplicate BM25 document ID", ragy.ErrInvalidArgument)
+		}
+		staged.docLengths[id] = 0
+	}
+	for _, doc := range docs {
 		if err := staged.upsertLocked(doc); err != nil {
 			return err
 		}
@@ -435,7 +447,7 @@ func (idx *BM25Index[TMeta]) filterScoredDocs(
 	snapshot bm25Snapshot[TMeta],
 	scores map[string]float64,
 	cond filter.Condition,
-	codec retrieval.MetadataCodec[TMeta],
+	codec retrieval.MetadataEncoder[TMeta],
 ) (map[string]float64, error) {
 	if filter.IsEmpty(cond.IR()) {
 		return scores, nil
@@ -458,6 +470,9 @@ func (idx *BM25Index[TMeta]) filterScoredDocs(
 			return nil, readfailure.Join(gateErr, err)
 		}
 		if err != nil {
+			if read.IsScoped() {
+				return nil, readfailure.Projection(read, err)
+			}
 			return filtered, ragy.WrapProjectionError(err, "bm25 filter match")
 		}
 		if matched {

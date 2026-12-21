@@ -177,7 +177,6 @@ func (c *ticketCodec) Encode(t ticket) (filter.RawAttributes, error) {
 	c.calls++
 	return filter.RawAttributes{"tenant": t.Tenant}, nil
 }
-func (c *ticketCodec) Decode(filter.RawAttributes) (ticket, error) { panic("not used by BM25") }
 
 func TestFinalAccess(t *testing.T) {
 	for _, mode := range []string{"direct", "pipeline", "wrapper"} {

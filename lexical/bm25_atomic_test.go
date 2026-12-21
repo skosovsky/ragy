@@ -206,6 +206,7 @@ func TestBM25ReadersNeverObservePartialRebuild(t *testing.T) {
 		})
 	}
 	for range 16 {
+		checkDuplicateRebuild(t, index, old[0])
 		if indexErr := index.Index(next); indexErr != nil {
 			t.Fatal(indexErr)
 		}
@@ -250,5 +251,103 @@ func TestBM25ConcurrentUpsertSurvivesRebuildPublication(t *testing.T) {
 	// Assert.
 	if rebuildErr != nil || upsertErr != nil || index.docCount != 2 || index.docs["concurrent"].Content != "added" {
 		t.Fatalf("rebuild=%v upsert=%v count=%d docs=%v", rebuildErr, upsertErr, index.docCount, index.docs)
+	}
+}
+
+func TestBM25DuplicateIdentity(t *testing.T) {
+	// Arrange.
+	builder := filter.NewSchema()
+	tenant, err := builder.String("tenant")
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema, err := builder.Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	type meta struct {
+		Tenant string `json:"tenant"`
+	}
+	doc := func(owner, id, text string) retrieval.Document[meta] {
+		return retrieval.Document[meta]{ID: id, Content: text, Meta: meta{Tenant: owner}}
+	}
+	idx, err := NewBM25Index(schema, Config[meta]{SearchFields: []string{"content"}}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = idx.Index(
+		[]retrieval.Document[meta]{doc("a", "a/1", "needle needle"), doc("b", "b/1", "needle")},
+	); err != nil {
+		t.Fatal(err)
+	}
+	find := func(owner string) []retrieval.Document[meta] {
+		t.Helper()
+		b, buildErr := filter.NewBuilder(schema)
+		if buildErr != nil {
+			t.Fatal(buildErr)
+		}
+		cond, buildErr := filter.Eq(b, tenant, owner).Build()
+		if buildErr != nil {
+			t.Fatal(buildErr)
+		}
+		rs, findErr := idx.Retrieve(
+			t.Context(),
+			retrieval.Query[struct{}]{
+				Read:    retrieval.UnrestrictedRead(),
+				Text:    "needle",
+				Options: retrieval.RetrieveOptions{TopK: 3, Filters: cond},
+			},
+		)
+		if findErr != nil || rs.Len() != 1 || rs.Documents()[0].ID != owner+"/1" {
+			t.Fatalf("owner %s: %v", owner, findErr)
+		}
+		return rs.Documents()
+	}
+	a, b := find("a"), find("b")
+	for _, pair := range [][2]string{{"a", "b"}, {"b", "a"}, {"a", "a"}} {
+		// Act.
+		err = idx.Index([]retrieval.Document[meta]{doc(pair[0], "1", "replacement"), doc(pair[1], "1", "next")})
+		// Assert.
+		if !errors.Is(err, ragy.ErrInvalidArgument) {
+			t.Errorf("duplicate %v: %v", pair, err)
+		}
+		if idx.docCount != 2 || idx.totalLength != 3 || idx.avgLength != 1.5 ||
+			!reflect.DeepEqual(idx.docLengths, map[string]int{"a/1": 2, "b/1": 1}) ||
+			!reflect.DeepEqual(idx.postings, map[string]map[string]int{"needle": {"a/1": 2, "b/1": 1}}) {
+			t.Error("statistics changed")
+		}
+		if !reflect.DeepEqual(a, find("a")) || !reflect.DeepEqual(b, find("b")) {
+			t.Fatal("filtered documents changed")
+		}
+	}
+}
+
+func checkDuplicateRebuild(t *testing.T, index *BM25Index[struct{}], doc retrieval.Document[struct{}]) {
+	t.Helper()
+	err := index.Index([]retrieval.Document[struct{}]{doc, doc})
+	if !errors.Is(err, ragy.ErrInvalidArgument) {
+		t.Errorf("duplicate while reading: %v", err)
+	}
+}
+
+func TestBM25DuplicateBeforeTokenization(t *testing.T) {
+	// Arrange.
+	idx, err := NewBM25Index(filter.EmptySchema(), Config[struct{}]{SearchFields: []string{"content"}}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := retrieval.Document[struct{}]{ID: "1", Content: "..."}
+	b := retrieval.Document[struct{}]{ID: "1", Content: "token"}
+	if err = idx.Upsert(retrieval.Document[struct{}]{ID: "old", Content: "previous"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, batch := range [][]retrieval.Document[struct{}]{{a, b}, {b, a}} {
+		// Act.
+		rebuildErr := idx.Index(batch)
+		// Assert.
+		if !errors.Is(rebuildErr, ragy.ErrInvalidArgument) || idx.docCount != 1 ||
+			idx.docs["old"].Content != "previous" {
+			t.Errorf("duplicate outcome depends on tokenization: %v", rebuildErr)
+		}
 	}
 }

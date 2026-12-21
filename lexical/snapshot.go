@@ -129,7 +129,7 @@ func (s *BM25Snapshot[TMeta]) ReadCapabilities() access.Capabilities {
 func (*BM25Snapshot[TMeta]) LexicalBackend() {}
 
 func captureSnapshotDocuments[TMeta any](
-	ctx context.Context, codec retrieval.MetadataCodec[TMeta], read access.Binding,
+	ctx context.Context, codec retrieval.MetadataEncoder[TMeta], read access.Binding,
 	documents []retrieval.Document[TMeta], mandatory filter.Condition, cloneMeta func(TMeta) (TMeta, error),
 ) ([]retrieval.Document[TMeta], error) {
 	captured := make([]retrieval.Document[TMeta], 0, len(documents))
@@ -142,7 +142,7 @@ func captureSnapshotDocuments[TMeta any](
 			return nil, readfailure.Join(gateErr, matchErr)
 		}
 		if matchErr != nil {
-			return nil, matchErr
+			return nil, readfailure.Projection(read, matchErr)
 		}
 		if !allowed {
 			continue

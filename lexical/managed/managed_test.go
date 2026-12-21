@@ -48,7 +48,7 @@ func newFixture(t *testing.T) *fixture {
 	return newFixtureWithCodec(t, nil)
 }
 
-func newFixtureWithCodec(t *testing.T, codec retrieval.MetadataCodec[metadata]) *fixture {
+func newFixtureWithCodec(t *testing.T, codec retrieval.MetadataEncoder[metadata]) *fixture {
 	t.Helper()
 	fields := filter.NewSchema()
 	for _, name := range []string{"tenant", "artifact"} {
@@ -418,6 +418,14 @@ func TestEmptyPinAndVolatileMissingSnapshotRemainExplicit(t *testing.T) {
 func checkScopeAndStaging(t *testing.T, results retrieval.ResultSet[metadata], copies []string) {
 	t.Helper()
 	for _, doc := range results.Documents() {
+		locations := doc.SourceLocations()
+		if len(locations) == 0 {
+			t.Fatal("missing managed source")
+		}
+		want, err := locations[len(locations)-1].Identity()
+		if err != nil || doc.ID != want {
+			t.Fatal("managed ID differs from the canonical artifact identity", err)
+		}
 		if doc.Meta.Tenant != "a" || doc.Content == "policy searchable r2" {
 			t.Fatal("scope/staging isolation failed")
 		}

@@ -9,13 +9,19 @@ import (
 	"github.com/skosovsky/ragy/internal/metaattrs"
 )
 
+// MetadataEncoder projects typed metadata for filtering and lexical search.
+// Implementations must be safe for concurrent reads and leave metadata unchanged.
+type MetadataEncoder[TMeta any] interface {
+	Encode(meta TMeta) (filter.RawAttributes, error)
+}
+
 // MetadataCodec serializes typed metadata to storage attributes and back.
 // PG/ES/Qdrant storage bridges normalize present Decode values to schema kinds:
 // string, bool, int64 and finite float64. Omitted attributes normalize to nil;
 // custom codecs must accept nil and empty maps equivalently. JSONCodec also
 // accepts raw transport attributes and normalizes them defensively.
 type MetadataCodec[TMeta any] interface {
-	Encode(meta TMeta) (filter.RawAttributes, error)
+	MetadataEncoder[TMeta]
 	Decode(attrs filter.RawAttributes) (TMeta, error)
 }
 

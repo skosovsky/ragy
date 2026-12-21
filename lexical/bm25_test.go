@@ -442,7 +442,7 @@ func TestRetrieveOptionsInvalidConformance(t *testing.T) {
 }
 
 type failingAfterFirstEncodeCodec[TMeta any] struct {
-	inner retrieval.MetadataCodec[TMeta]
+	inner retrieval.MetadataEncoder[TMeta]
 	calls int
 }
 
@@ -452,10 +452,6 @@ func (c *failingAfterFirstEncodeCodec[TMeta]) Encode(meta TMeta) (filter.RawAttr
 		return nil, fmt.Errorf("%w: injected encode failure", ragy.ErrInvalidArgument)
 	}
 	return c.inner.Encode(meta)
-}
-
-func (c *failingAfterFirstEncodeCodec[TMeta]) Decode(attrs filter.RawAttributes) (TMeta, error) {
-	return c.inner.Decode(attrs)
 }
 
 type bm25PartialProjectionBackend struct {
@@ -641,7 +637,7 @@ func TestBM25RejectsUnknownSearchField(t *testing.T) {
 
 type failingAfterFirstCodec[TMeta any] struct {
 	calls int
-	inner retrieval.MetadataCodec[TMeta]
+	inner retrieval.MetadataEncoder[TMeta]
 }
 
 func (c *failingAfterFirstCodec[TMeta]) Encode(meta TMeta) (filter.RawAttributes, error) {
@@ -650,10 +646,6 @@ func (c *failingAfterFirstCodec[TMeta]) Encode(meta TMeta) (filter.RawAttributes
 		return nil, ragy.ErrInvalidArgument
 	}
 	return c.inner.Encode(meta)
-}
-
-func (c *failingAfterFirstCodec[TMeta]) Decode(attrs filter.RawAttributes) (TMeta, error) {
-	return c.inner.Decode(attrs)
 }
 
 func TestBM25FilterPreservesPartialScoresOnMatchError(t *testing.T) {
@@ -801,18 +793,6 @@ type markerTenantCodec struct{}
 
 func (markerTenantCodec) Encode(meta contracttest.TenantOnlyMeta) (filter.RawAttributes, error) {
 	return filter.RawAttributes{"tenant": "encv" + meta.Tenant}, nil
-}
-
-func (markerTenantCodec) Decode(attrs filter.RawAttributes) (contracttest.TenantOnlyMeta, error) {
-	raw, ok := attrs["tenant"].(string)
-	if !ok {
-		return contracttest.TenantOnlyMeta{}, ragy.ErrInvalidArgument
-	}
-	const prefix = "encv"
-	if !strings.HasPrefix(raw, prefix) {
-		return contracttest.TenantOnlyMeta{}, ragy.ErrInvalidArgument
-	}
-	return contracttest.TenantOnlyMeta{Tenant: strings.TrimPrefix(raw, prefix)}, nil
 }
 
 func TestNewBM25RejectsDuplicateSearchField(t *testing.T) {

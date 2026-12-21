@@ -20,3 +20,21 @@ The [observer](../observation/README.md) is synchronous and serialized. Hosts ow
 Retained original source remains the authority for exact text. Declared mappings, hashes, index payload and metadata pins cannot replace authorized revision-specific source resolution. Citations identify admitted source supporting the selected payload; derivation dependencies record the inputs that produced an artifact and may be broader. Do not promote unused dependencies into citations or treat provenance as factual correctness.
 
 See [source](../source/README.md), [layout](../layout/README.md), [chunking](../chunking/README.md), [lifecycle](../lifecycle/README.md), [managed lexical](../lexical/managed/README.md) and [graph ingestion](../graphingest/README.md) for package-specific capture and authority rules.
+
+## BM25 document identity
+
+Every document needs a nonempty ID unique across the entire index, including
+all tenants. A duplicate in a full rebuild returns an error matching
+`ragy.ErrInvalidArgument` and leaves the previous contents and statistics
+intact. Use `Upsert` for a deliberate replacement of one ID. A resolver
+controls merging and deduplication independently of storage. Wrappers that
+carry a custom identity policy must implement `retrieval.ResolverProvider`.
+Managed indexes use the canonical artifact reference hash.
+
+To migrate, copy the authoritative corpus. Encode the namespace and local ID
+separately with unpadded URL-safe base64 and join the two strings with a dot.
+Decode each pair and compare both components with the originals. Check
+uniqueness and verify all references against the new mapping. Recover any
+previously overwritten record from its source. The in-memory index alone
+cannot reconstruct it. Build a separate index and switch readers only after
+every check succeeds. Stop on a collision or unresolved reference.
