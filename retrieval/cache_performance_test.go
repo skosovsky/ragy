@@ -98,3 +98,23 @@ func BenchmarkMemoryCacheOperations(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkMemoryCacheCopy(b *testing.B) {
+	for _, n := range []int{64, 16384} {
+		b.Run(strconv.Itoa(n), func(b *testing.B) {
+			cache, entry, _ := cachePerformanceFixture(b, n)
+			entry.Documents = []Document[struct{}]{{ID: "a", Content: "needle"}}
+			ctx := b.Context()
+			if err := cache.Store(ctx, "0", entry); err != nil {
+				b.Fatal(err)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				got, hit, err := cache.Load(ctx, "0")
+				if err != nil || !hit || len(got.Documents) != 1 {
+					b.Fatal("missing copy", err)
+				}
+			}
+		})
+	}
+}

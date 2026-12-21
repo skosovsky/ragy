@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"time"
 
 	"github.com/skosovsky/ragy/access"
 	"github.com/skosovsky/ragy/filter"
@@ -14,6 +15,7 @@ import (
 )
 
 const resultLimit = 3
+const policyLifetime = 10 * time.Second
 
 type docMeta struct {
 	Tenant string `json:"tenant"`
@@ -61,6 +63,30 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("build tenant filter: %w", err)
 	}
 
+	// The demo host has one active policy. Production hosts consult current IAM here.
+	now := time.Now()
+	read, err := access.Scoped(access.ScopedConfig{
+		Snapshot: access.Snapshot{
+			Identity:    "acme-reader",
+			PolicyEpoch: 1,
+			IssuedAt:    now,
+			ExpiresAt:   now.Add(policyLifetime),
+		},
+		Schema:      schema,
+		Mandatory:   condition,
+		Publication: access.CurrentPublication(),
+		Now:         time.Now,
+		Authority: access.AuthorityFunc(func(ctx context.Context, s access.Snapshot) error {
+			if s.Identity != "acme-reader" || s.PolicyEpoch != 1 {
+				return errors.New("policy revoked")
+			}
+			return ctx.Err()
+		}),
+	})
+	if err != nil {
+		return fmt.Errorf("bind read: %w", err)
+	}
+
 	pipeline, err := retrieval.NewExecutionPipelineBuilder[struct{}, docMeta, retrieval.NoExecutionMeta]().
 		WithRoot(retrieval.BackendNode[struct{}, docMeta, retrieval.NoExecutionMeta]{Backend: index}).
 		Build()
@@ -69,41 +95,47 @@ func run(ctx context.Context) error {
 	}
 
 	result, retrieveErr := pipeline.Execute(ctx, retrieval.Query[struct{}]{
-		// This explicit live read is suitable for local onboarding. The tenant
-		// filter is search selection, not an authorization policy or snapshot.
-		Read: retrieval.UnrestrictedRead(),
+		Read: read,
 		Text: "reset password",
 		Options: retrieval.RetrieveOptions{
-			TopK: resultLimit, Filters: condition,
+			TopK: resultLimit,
 		},
 	})
 
-	return display(result, retrieveErr)
+	return display(ctx, read, result, retrieveErr)
 }
 
-func display(result retrieval.RetrievalResult[docMeta, retrieval.NoExecutionMeta], err error) error {
+func display(
+	ctx context.Context,
+	read access.Binding,
+	result retrieval.RetrievalResult[docMeta, retrieval.NoExecutionMeta],
+	err error,
+) error {
 	// Protection wins even when joined with another error: never show payload.
 	if access.IsProtectionFailure(err) {
 		return errors.New("read protection failed; no documents displayed")
 	}
 
 	if err != nil {
-		_, partial := retrieval.AsPartialFailure[docMeta](err)
-		if !partial && result.Len() == 0 {
-			return errors.New("retrieval failed; no documents displayed")
-		}
-
-		fmt.Println("Partial retrieval: inspect the error before accepting these documents.")
+		return errors.New("retrieval failed, no documents displayed")
 	}
-
 	if result.Coverage.IsPartial() {
-		fmt.Println("Partial read coverage: documents do not represent the complete publication.")
+		return errors.New("incomplete publication, no documents displayed")
 	}
 
-	// Use only the returned result. An error-carried ResultSet is not authority.
 	for _, document := range result.Documents() {
-		fmt.Printf("%s [%s]: %s\n", document.ID, document.Meta.Tenant, document.Content)
+		// The host owns atomicity between this check and external delivery.
+		if checkErr := read.Check(ctx); checkErr != nil {
+			return checkErr
+		}
+		if _, writeErr := fmt.Printf(
+			"%s [%s]: %s\n",
+			document.ID,
+			document.Meta.Tenant,
+			document.Content,
+		); writeErr != nil {
+			return writeErr
+		}
 	}
-
 	return nil
 }

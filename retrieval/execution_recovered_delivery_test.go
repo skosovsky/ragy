@@ -85,14 +85,45 @@ func TestRecoveredDeliveryComposition(t *testing.T) {
 	if !errors.Is(err, first) || !errors.Is(err, second) || errors.Is(err, skipped) {
 		t.Fatalf("composition identities: %v", err)
 	}
-	if strings.Index(err.Error(), first.Error()) > strings.Index(err.Error(), second.Error()) {
-		t.Fatalf("child order: %v", err)
-	}
+	assertRecoveredOrder(t, err, first, second)
 	for range 5 {
 		result, err = retrieval.DeliverExecutionRead(t.Context(), read, result, err, nil)
 	}
-	if strings.Count(err.Error(), first.Error()) != 1 || strings.Count(err.Error(), second.Error()) != 1 {
-		t.Fatalf("history duplicated: %v", err)
+	assertRecoveredOrder(t, err, first, second)
+}
+
+// Check the identities in the error tree, independently of the redacted message.
+func assertRecoveredOrder(t *testing.T, err, first, second error) {
+	t.Helper()
+	if strings.Contains(err.Error(), first.Error()) || strings.Contains(err.Error(), second.Error()) {
+		t.Fatal("recovered source message exposed")
+	}
+	var order strings.Builder
+	var visit func(error)
+	visit = func(node error) {
+		if child := errors.Unwrap(node); child != nil {
+			visit(child)
+			return
+		}
+		if joined, ok := errors.AsType[interface {
+			error
+			Unwrap() []error
+		}](node); ok {
+			for _, entry := range joined.Unwrap() {
+				visit(entry)
+			}
+			return
+		}
+		switch {
+		case errors.Is(node, first):
+			order.WriteString("first")
+		case errors.Is(node, second):
+			order.WriteString("second")
+		}
+	}
+	visit(err)
+	if order.String() != "firstsecond" {
+		t.Fatal("wrong recovered identities or multiplicity", order.String())
 	}
 }
 

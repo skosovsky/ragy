@@ -11,6 +11,7 @@ import (
 	"github.com/skosovsky/ragy/access"
 	"github.com/skosovsky/ragy/documents"
 	"github.com/skosovsky/ragy/filter"
+	"github.com/skosovsky/ragy/internal/gateprofile"
 	"github.com/skosovsky/ragy/retrieval"
 	"github.com/skosovsky/ragy/source"
 )
@@ -82,11 +83,12 @@ func (h *retainedHost) Load(
 }
 
 type hydrationFixture struct {
-	host    *retainedHost
-	reader  *documents.Hydrator[permissionMeta, payloadMeta]
-	read    access.Binding
-	r1, r2  source.Reference
-	revoked *bool
+	host       *retainedHost
+	reader     *documents.Hydrator[permissionMeta, payloadMeta]
+	read       access.Binding
+	r1, r2     source.Reference
+	revoked    *bool
+	onValidate *func(*time.Time)
 }
 
 func newHydrationFixture(t *testing.T) hydrationFixture {
@@ -114,18 +116,22 @@ func newHydrationFixture(t *testing.T) hydrationFixture {
 	}
 	now := time.Unix(100, 0)
 	revoked := new(bool)
+	onValidate := new(func(*time.Time))
 	read, err := access.Scoped(access.ScopedConfig{
 		Snapshot: access.Snapshot{
 			Identity:    "policy",
 			PolicyEpoch: 7,
 			IssuedAt:    now,
-			ExpiresAt:   now.Add(30 * time.Second),
+			ExpiresAt:   now.Add(10 * time.Second),
 		},
 		Mandatory:   mandatory,
 		Schema:      schema,
 		Publication: access.CurrentPublication(),
 		Now:         func() time.Time { return now },
 		Authority: access.AuthorityFunc(func(context.Context, access.Snapshot) error {
+			if *onValidate != nil {
+				(*onValidate)(&now)
+			}
 			if *revoked {
 				return ragy.ErrUnavailable
 			}
@@ -166,7 +172,15 @@ func newHydrationFixture(t *testing.T) hydrationFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return hydrationFixture{host: host, reader: reader, read: read, r1: r1, r2: r2, revoked: revoked}
+	return hydrationFixture{
+		host:       host,
+		reader:     reader,
+		read:       read,
+		r1:         r1,
+		r2:         r2,
+		revoked:    revoked,
+		onValidate: onValidate,
+	}
 }
 func (f hydrationFixture) request() source.LookupRequest {
 	return source.LookupRequest{Read: f.read, References: []source.Reference{f.r1}, Filters: filter.Condition{}}
@@ -302,5 +316,57 @@ func TestHydrationAllOrNothingAdmission(t *testing.T) {
 	// Assert: no payload port calls before the complete batch has been admitted.
 	if err == nil || len(result) != 0 || fixture.host.loadCalls != 0 {
 		t.Fatalf("partial batch loaded before admission: %v", err)
+	}
+}
+
+func TestResolveTextFinalGate(t *testing.T) {
+	for _, at := range []time.Time{time.Unix(110, 0), time.Unix(111, 0)} {
+		// Arrange
+		f := newHydrationFixture(t)
+		f.host.payloads[f.r1] = retrieval.Document[payloadMeta]{ID: f.r1.Artifact, Content: "needle"}
+		f.host.descriptors[f.r2] = permissionMeta{tenant: "b", visibility: "public"}
+		f.host.payloads[f.r2] = retrieval.Document[payloadMeta]{ID: f.r2.Artifact, Content: "needle"}
+		loc := source.Locator{Reference: f.r1, Kind: source.TextLocation, Span: source.ByteSpan{Start: 0, End: 6}}
+		denied := loc
+		denied.Reference = f.r2
+		mixed, denyErr := f.reader.ResolveText(
+			t.Context(),
+			documents.TextResolveRequest{Read: f.read, Locations: []source.Locator{loc, denied}},
+		)
+		if !access.IsProtectionFailure(denyErr) || len(mixed) != 0 || f.host.loadCalls != 0 {
+			t.Fatal("mixed citations admitted", denyErr)
+		}
+		q := documents.TextResolveRequest{Read: f.read, Locations: []source.Locator{loc}}
+		calls, last := 0, -1
+		var delay time.Duration
+		*f.onValidate = func(now *time.Time) {
+			calls++
+			if delay > 0 {
+				<-time.After(delay)
+			}
+			*now = time.Unix(110, -1)
+			if calls == last {
+				*now = at
+			}
+		}
+		good, err := f.reader.ResolveText(t.Context(), q)
+		if err != nil || len(good) != 1 || good[0].Text.Text() != "needle" || good[0].Location != loc {
+			t.Fatal("calibration", err)
+		}
+		if at.Equal(time.Unix(110, 0)) {
+			gateprofile.Measure(
+				t,
+				&calls,
+				&delay,
+				func() (int, error) { got, callErr := f.reader.ResolveText(t.Context(), q); return len(got), callErr },
+			)
+		}
+		last, calls = calls, 0
+		// Act
+		got, err := f.reader.ResolveText(t.Context(), q)
+		// Assert
+		if calls != last || !access.IsProtectionFailure(err) || len(got) != 0 {
+			t.Fatal("stale citation", err, calls, last)
+		}
 	}
 }

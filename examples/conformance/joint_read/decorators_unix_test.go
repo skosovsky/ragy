@@ -5,6 +5,7 @@ package joint_test
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -19,15 +20,60 @@ import (
 
 func (b *mixedBackend) AdmitPublication(p access.Publication) error { return p.AdmitTarget(b.target) }
 
+func jointCacheIdentity() retrieval.CacheIdentity {
+	return retrieval.CacheIdentity{
+		Index:         "actual-dense",
+		IndexRevision: "joint",
+		Recipe:        "direct",
+		Configuration: "qa",
+		Capabilities:  []string{"scope", "pin"},
+	}
+}
+
+type pinCache struct {
+	retrieval.ResultCache[meta]
+
+	accesses atomic.Int64
+}
+
+func (c *pinCache) Load(ctx context.Context, key string) (retrieval.CacheEntry[meta], bool, error) {
+	c.accesses.Add(1)
+	return c.ResultCache.Load(ctx, key)
+}
+
+func (c *pinCache) Store(ctx context.Context, key string, entry retrieval.CacheEntry[meta]) error {
+	c.accesses.Add(1)
+	return c.ResultCache.Store(ctx, key, entry)
+}
+
+func seedRetainedEntry(
+	t *testing.T,
+	cache *pinCache,
+	query retrieval.Query[struct{}],
+	docs []retrieval.Document[meta],
+) string {
+	t.Helper()
+	key, err := retrieval.RequestCacheKey(query, jointCacheIdentity(), []byte("normalized-dense-space"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := retrieval.CacheEntry[meta]{Documents: docs, ExpiresAt: time.Now().Add(time.Minute)}
+	if err = cache.ResultCache.Store(t.Context(), key, entry); err != nil {
+		t.Fatal(err)
+	}
+	return key
+}
+
 func decorateJoint(
 	t *testing.T,
 	next retrieval.Backend[struct{}, meta],
 	order string,
-) retrieval.Backend[struct{}, meta] {
+) (retrieval.Backend[struct{}, meta], *pinCache) {
 	t.Helper()
 	if order == "plain" {
-		return next
+		return next, nil
 	}
+	var spy *pinCache
 	for _, kind := range order {
 		switch kind {
 		case 'c':
@@ -35,9 +81,10 @@ func decorateJoint(
 			if err != nil {
 				t.Fatal(err)
 			}
+			spy = &pinCache{ResultCache: cache}
 			wrapped, err := retrieval.NewCachedBackend(retrieval.CacheConfig[struct{}, retrieval.NoRequestMeta, meta]{
 				Next:      next,
-				Store:     cache,
+				Store:     spy,
 				TTL:       time.Minute,
 				Now:       time.Now,
 				CloneMeta: cloneMeta,
@@ -45,13 +92,7 @@ func decorateJoint(
 					return retrieval.CopyRequestOptions(r), nil
 				},
 				Identity: func(context.Context, retrieval.Query[struct{}]) (retrieval.CacheIdentity, error) {
-					return retrieval.CacheIdentity{
-						Index:         "actual-dense",
-						IndexRevision: "joint",
-						Recipe:        "direct",
-						Configuration: "qa",
-						Capabilities:  []string{"scope", "pin"},
-					}, nil
+					return jointCacheIdentity(), nil
 				},
 				HostIdentity: func(retrieval.Query[struct{}]) ([]byte, error) { return []byte("normalized-dense-space"), nil },
 			})
@@ -72,7 +113,7 @@ func decorateJoint(
 			}
 		}
 	}
-	return next
+	return next, spy
 }
 
 func TestActualPinnedDecoratorPermutations(t *testing.T) {
@@ -104,7 +145,7 @@ func TestExcludedDecoratedTargetNeverDispatches(t *testing.T) {
 				t.Fatal(err)
 			}
 			raw := &mixedBackend{f: f, input: input, target: "dense"}
-			backend := decorateJoint(t, raw, order)
+			backend, _ := decorateJoint(t, raw, order)
 			node := retrieval.BackendNode[struct{}, meta, retrieval.NoExecutionMeta]{Backend: backend}
 			// Act.
 			_, err = node.Execute(
@@ -151,7 +192,7 @@ func checkPinnedPermutation(t *testing.T, order string, partial bool) {
 		}
 		read = f.bind(t, p)
 	}
-	backend := decorateJoint(t, &mixedBackend{f: f, input: input, target: "dense"}, order)
+	backend, _ := decorateJoint(t, &mixedBackend{f: f, input: input, target: "dense"}, order)
 	pipeline, err := retrieval.NewExecutionPipelineBuilder[struct{}, meta, retrieval.NoExecutionMeta]().WithRoot(retrieval.BackendNode[struct{}, meta, retrieval.NoExecutionMeta]{Backend: backend}).
 		Build()
 	if err != nil {
@@ -195,14 +236,24 @@ func checkRetiredPin(t *testing.T, order string, warmed bool) {
 		Text:    "policy",
 		Options: retrieval.RetrieveOptions{TopK: 3},
 	}
-	backend := decorateJoint(t, &mixedBackend{f: f, input: input, target: "dense"}, order)
+	backend, cache := decorateJoint(t, &mixedBackend{f: f, input: input, target: "dense"}, order)
+	var key string
 	if warmed {
 		rs, err := backend.Retrieve(t.Context(), query)
 		if err != nil || rs.Len() != 1 {
 			t.Fatalf("initial pin: %v", err)
 		}
+		if cache != nil {
+			key = seedRetainedEntry(t, cache, query, rs.Documents())
+		}
 	}
 	cleanupDense(t, f, input)
+	if key != "" {
+		got, hit, loadErr := cache.ResultCache.Load(t.Context(), key)
+		if loadErr != nil || !hit || len(got.Documents) != 1 || got.Documents[0].Meta.Artifact != "allowed" {
+			t.Fatal("retired entry missing", loadErr)
+		}
+	}
 	f.probe.mu.Lock()
 	before := len(f.probe.ids)
 	f.probe.mu.Unlock()
@@ -212,6 +263,9 @@ func checkRetiredPin(t *testing.T, order string, warmed bool) {
 	f.probe.mu.Lock()
 	after := len(f.probe.ids)
 	f.probe.mu.Unlock()
+	if cache != nil && cache.accesses.Load() != 0 {
+		t.Fatal("pin touched cache")
+	}
 	if !errors.Is(err, ragy.ErrUnavailable) || result.Len() != 0 || after != before {
 		t.Fatalf("retired read: %v io=%d/%d", err, before, after)
 	}

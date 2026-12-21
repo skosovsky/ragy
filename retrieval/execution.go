@@ -235,11 +235,8 @@ func (n RequestBackendNode[TIntent, TRequestMeta, TMeta, TExecMeta]) execute(
 		req = prepared
 	}
 	rs, err := n.Backend.Retrieve(ctx, req)
-	if gateErr := req.Read.Check(ctx); gateErr != nil {
-		return emptyRetrievalResult(resolver, exec), errors.Join(gateErr, err)
-	}
-	if access.IsProtectionFailure(err) {
-		return emptyRetrievalResult(resolver, exec), err
+	if readErr := readDeliveryError(ctx, req.Read, err); readErr != nil {
+		return suppressExecutionRead(emptyRetrievalResult(resolver, exec), readErr, resolver)
 	}
 	result := RetrievalResult[TMeta, TExecMeta]{
 		recoveredCause: nil,
@@ -979,11 +976,8 @@ func (n RequestExecutionRetrieverNode[TIntent, TRequestMeta, TMeta, TExecMeta]) 
 		req = prepared
 	}
 	result, err := n.Backend.Retrieve(ctx, req, exec)
-	if gateErr := req.Read.Check(ctx); gateErr != nil {
-		return suppressExecutionRead(result, errors.Join(gateErr, err), resolver)
-	}
-	if access.IsProtectionFailure(err) {
-		return suppressExecutionRead(result, err, resolver)
+	if readErr := readDeliveryError(ctx, req.Read, err); readErr != nil {
+		return suppressExecutionRead(result, readErr, resolver)
 	}
 	result.ResultSet = ensureResultSet(result.ResultSet, resolver)
 	result.BranchTrace = append(

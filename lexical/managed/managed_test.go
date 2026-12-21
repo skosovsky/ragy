@@ -15,6 +15,7 @@ import (
 	ragy "github.com/skosovsky/ragy"
 	"github.com/skosovsky/ragy/access"
 	"github.com/skosovsky/ragy/filter"
+	"github.com/skosovsky/ragy/internal/gateprofile"
 	"github.com/skosovsky/ragy/lexical"
 	"github.com/skosovsky/ragy/lexical/managed"
 	"github.com/skosovsky/ragy/lifecycle"
@@ -39,6 +40,7 @@ type fixture struct {
 	revokeOnCopy bool
 	copyErr      error
 	now          time.Time
+	onValidate   func()
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -183,13 +185,16 @@ func (f *fixture) pin(t *testing.T) access.Binding {
 			Identity:    "policy",
 			PolicyEpoch: 7,
 			IssuedAt:    f.now,
-			ExpiresAt:   f.now.Add(time.Minute),
+			ExpiresAt:   f.now.Add(10 * time.Second),
 		},
 		Mandatory:   mandatory,
 		Schema:      f.schema,
 		Publication: publication,
 		Now:         func() time.Time { return f.now },
 		Authority: access.AuthorityFunc(func(context.Context, access.Snapshot) error {
+			if f.onValidate != nil {
+				f.onValidate()
+			}
 			if f.epoch != 7 {
 				return ragy.ErrUnavailable
 			}
@@ -508,6 +513,51 @@ func TestManagedCacheCapacityMustBeExplicitPositive(t *testing.T) {
 		// Assert.
 		if !errors.Is(err, ragy.ErrInvalidArgument) {
 			t.Fatalf("capacity=%d error=%v", capacity, err)
+		}
+	}
+}
+
+func TestManagedFinalGate(t *testing.T) {
+	for _, at := range []time.Time{time.Unix(110, 0), time.Unix(111, 0)} {
+		// Arrange
+		f := newFixture(t)
+		plan, records := sourcePlan("p1", "needle", "r1", "")
+		f.ingest(t, plan, records, true)
+		q := query(f.pin(t))
+		q.Text = "needle"
+		if _, err := f.adapter.Retrieve(t.Context(), q); err != nil {
+			t.Fatal(err)
+		}
+		f.now = time.Unix(110, -1)
+		calls, last := 0, -1
+		var delay time.Duration
+		f.onValidate = func() {
+			calls++
+			if delay > 0 {
+				<-time.After(delay)
+			}
+			if calls == last {
+				f.now = at
+			}
+		}
+		good, err := f.adapter.Retrieve(t.Context(), q)
+		if err != nil || good.Len() != 1 || good.Documents()[0].Meta.Tenant != "a" {
+			t.Fatal("calibration", err)
+		}
+		if at.Equal(time.Unix(110, 0)) {
+			gateprofile.Measure(
+				t,
+				&calls,
+				&delay,
+				func() (int, error) { got, callErr := f.adapter.Retrieve(t.Context(), q); return got.Len(), callErr },
+			)
+		}
+		last, calls = calls, 0
+		// Act
+		got, err := f.adapter.Retrieve(t.Context(), q)
+		// Assert
+		if calls != last || !access.IsProtectionFailure(err) || !got.IsEmpty() {
+			t.Fatal("stale managed delivery", err, calls, last)
 		}
 	}
 }

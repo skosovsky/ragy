@@ -113,7 +113,7 @@ func preserveResultOnError[TMeta any](
 	resolver = DefaultResolver(resolver)
 	if access.IsProtectionFailure(err) {
 		empty := NewResultSet[TMeta](nil, resolver)
-		return empty, &access.ProtectionError{Cause: suppressErrorPayload(err, empty)}
+		return empty, suppressErrorPayload(err, empty)
 	}
 	err = syncPartialFailureResult(err, rs)
 	if !nilvalue.IsNil(rs) && !rs.IsEmpty() {
@@ -124,12 +124,47 @@ func preserveResultOnError[TMeta any](
 
 // suppressErrorPayload overrides public diagnostic views without changing causes.
 func suppressErrorPayload[TMeta any](err error, empty ResultSet[TMeta]) error {
-	err = syncPartialFailureResult(err, empty)
-	if fusion, ok := errors.AsType[*FusionFailureError[TMeta]](err); ok && fusion != nil {
-		return &fusionDiagnosticError[TMeta]{
-			cause: err,
-			view:  &FusionFailureError[TMeta]{Cause: fusion.Cause, observations: nil},
+	views := suppressedViews[TMeta]{
+		empty:    empty,
+		partials: make(map[*PartialFailureError[TMeta]]*PartialFailureError[TMeta]),
+		fusions:  make(map[*FusionFailureError[TMeta]]*FusionFailureError[TMeta]),
+	}
+	return views.wrap(err)
+}
+
+// A partial branch can itself report a fusion or another partial failure.
+// Copy each SDK view once, including views shared by several branches.
+type suppressedViews[TMeta any] struct {
+	empty    ResultSet[TMeta]
+	partials map[*PartialFailureError[TMeta]]*PartialFailureError[TMeta]
+	fusions  map[*FusionFailureError[TMeta]]*FusionFailureError[TMeta]
+}
+
+func (v *suppressedViews[TMeta]) wrap(err error) error {
+	if partial, ok := AsPartialFailure[TMeta](err); ok && partial != nil {
+		view := v.partials[partial]
+		if view == nil {
+			view = &PartialFailureError[TMeta]{Result: v.empty, Errors: make([]error, len(partial.Errors))}
+			v.partials[partial] = view
+			for i, child := range partial.Errors {
+				view.Errors[i] = v.wrap(child)
+			}
 		}
+		err = &partialResultError[TMeta]{cause: err, view: view}
+	}
+	if fusion, ok := errors.AsType[*FusionFailureError[TMeta]](err); ok && fusion != nil {
+		view := v.fusions[fusion]
+		if view == nil {
+			view = &FusionFailureError[TMeta]{Cause: nil, observations: nil}
+			v.fusions[fusion] = view
+			view.Cause = v.wrap(fusion.Cause)
+		}
+		err = &fusionDiagnosticError[TMeta]{cause: err, view: view}
+	}
+	// Protect extracts the first ProtectionError. Keep the cleared views
+	// inside that boundary when callers classify the failure again.
+	if access.IsProtectionFailure(err) {
+		return &access.ProtectionError{Cause: err}
 	}
 	return err
 }
@@ -147,4 +182,10 @@ func (e *fusionDiagnosticError[TMeta]) As(target any) bool {
 		return true
 	}
 	return false
+}
+
+// Observations keeps interface-based [errors.As] lookups on the same cleared
+// view as lookups for the concrete FusionFailureError.
+func (e *fusionDiagnosticError[TMeta]) Observations() []ResultSet[TMeta] {
+	return e.view.Observations()
 }

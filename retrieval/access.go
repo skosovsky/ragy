@@ -156,7 +156,7 @@ func DeliverRead[TMeta any](
 }
 func readDeliveryError(ctx context.Context, binding access.Binding, err error) error {
 	if gateErr := binding.Check(ctx); gateErr != nil {
-		return errors.Join(gateErr, err)
+		return &access.ProtectionError{Cause: errors.Join(gateErr, err)}
 	}
 	if access.IsProtectionFailure(err) {
 		return &access.ProtectionError{Cause: err}
@@ -204,7 +204,7 @@ func suppressExecutionRead[TMeta, TExecMeta any](
 	readErr error,
 	resolver IdentityResolver[TMeta],
 ) (RetrievalResult[TMeta, TExecMeta], error) {
-	terminal := combineRecoveredCauses(readErr, result.recoveredCause)
+	terminal := &access.ProtectionError{Cause: combineRecoveredCauses(readErr, result.recoveredCause)}
 	var zero TExecMeta
 	empty := emptyRetrievalResult[TMeta](resolver, zero)
 	return empty, suppressErrorPayload(terminal, empty.ResultSet)

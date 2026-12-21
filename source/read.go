@@ -8,6 +8,7 @@ import (
 	ragy "github.com/skosovsky/ragy"
 	"github.com/skosovsky/ragy/access"
 	"github.com/skosovsky/ragy/filter"
+	"github.com/skosovsky/ragy/internal/readfailure"
 )
 
 // LookupRequest carries the trusted read binding and exact requested artifacts.
@@ -90,10 +91,7 @@ func (h *Reader[TAccess, TPayload]) Lookup(
 		return nil, err
 	}
 	docs, err := h.lookup(ctx, captured)
-	if gateErr := captured.Read.Check(ctx); gateErr != nil {
-		return nil, gateErr
-	}
-	if err != nil {
+	if err = readfailure.Check(ctx, captured.Read, err); err != nil {
 		return nil, access.NonSkippable(err)
 	}
 	return docs, nil
@@ -123,10 +121,7 @@ func (h *Reader[TAccess, TPayload]) lookup(
 		return []Materialized[TPayload]{}, nil
 	}
 	descriptors, err := h.config.Catalog.Describe(ctx, copyLookupRequest(request))
-	if gateErr := request.Read.Check(ctx); gateErr != nil {
-		return nil, gateErr
-	}
-	if err != nil {
+	if err = readfailure.Check(ctx, request.Read, err); err != nil {
 		return nil, err
 	}
 	if admitErr := h.admitDescriptors(ctx, request, descriptors); admitErr != nil {
@@ -136,10 +131,7 @@ func (h *Reader[TAccess, TPayload]) lookup(
 		return nil, gateErr
 	}
 	payloads, err := h.config.Loader.Load(ctx, copyLookupRequest(request))
-	if gateErr := request.Read.Check(ctx); gateErr != nil {
-		return nil, gateErr
-	}
-	if err != nil {
+	if err = readfailure.Check(ctx, request.Read, err); err != nil {
 		return nil, err
 	}
 	return h.snapshotPayloads(ctx, request, payloads)
@@ -216,10 +208,7 @@ func (h *Reader[TAccess, TPayload]) snapshotPayloads(
 		}
 		payload := indexed[reference]
 		owned, err := h.config.ClonePayload(payload.Payload)
-		if gateErr := request.Read.Check(ctx); gateErr != nil {
-			return nil, gateErr
-		}
-		if err != nil {
+		if err = readfailure.Check(ctx, request.Read, err); err != nil {
 			return nil, err
 		}
 		if err := h.config.ValidatePayload(reference, owned); err != nil {

@@ -82,6 +82,7 @@ type contextFixture struct {
 	reader    *source.Reader[contextMeta, contextPayload]
 	files     *contextFiles
 	revoked   *bool
+	expire    func(time.Time)
 	validated *int
 }
 
@@ -130,7 +131,7 @@ func newContextFixture(t *testing.T) contextFixture {
 			Identity:    "contract-scope",
 			PolicyEpoch: 1,
 			IssuedAt:    now,
-			ExpiresAt:   now.Add(time.Hour),
+			ExpiresAt:   now.Add(10 * time.Second),
 		},
 		Mandatory: mandatory, Schema: schema, Publication: pub, Now: func() time.Time { return now },
 		Authority: access.AuthorityFunc(func(context.Context, access.Snapshot) error {
@@ -211,13 +212,13 @@ func newContextFixture(t *testing.T) contextFixture {
 		t.Fatal(err)
 	}
 	return contextFixture{
-		read:      read,
-		schema:    schema,
-		codec:     codec,
-		index:     index,
-		reader:    reader,
-		files:     host,
-		revoked:   revoked,
+		read:    read,
+		schema:  schema,
+		codec:   codec,
+		index:   index,
+		reader:  reader,
+		files:   host,
+		revoked: revoked, expire: func(at time.Time) { now = at },
 		validated: validated,
 	}
 }
@@ -473,10 +474,26 @@ func assertContextEvidence(t *testing.T, f contextFixture, hits []evidence.Hit[c
 }
 
 func TestHydrationFreshnessFailureSuppressesPackedBM25Context(t *testing.T) {
+	for _, mode := range []string{"revocation", "expiry", "late"} {
+		t.Run(mode, func(t *testing.T) { checkContextFreshness(t, mode) })
+	}
+}
+
+func checkContextFreshness(t *testing.T, mode string) {
+	t.Helper()
 	// Arrange: retrieve/fuse while authorized; revoke during retained file I/O.
 	f := newContextFixture(t)
 	fused, _ := retrieveContext(t, f)
-	f.files.afterLoad = func() { *f.revoked = true }
+	f.files.afterLoad = func() {
+		switch mode {
+		case "revocation":
+			*f.revoked = true
+		case "expiry":
+			f.expire(time.Unix(110, 0))
+		case "late":
+			f.expire(time.Unix(111, 0))
+		}
+	}
 	// Act: the source reader checks freshness before payload validation, and the
 	// outer renderer checks the same binding before delivering any artifact.
 	artifact, err := (retrieval.DefaultArtifactRenderer[contextMeta]{}).Render(

@@ -39,6 +39,13 @@ func (s *cacheLoadBarrier) Load(ctx context.Context, key string) (retrieval.Cach
 }
 
 func TestActualBM25CacheRevocationBetweenLoadAndDeliveryClone(t *testing.T) {
+	for _, mode := range []string{"revocation", "expiry", "late", "clone-expiry", "clone-late"} {
+		t.Run(mode, func(t *testing.T) { checkCacheFreshness(t, mode) })
+	}
+}
+
+func checkCacheFreshness(t *testing.T, mode string) {
+	t.Helper()
 	// Arrange: actual scoped BM25 plus a real memory cache; the wrapper only exposes a deterministic I/O boundary.
 	fields := filter.NewSchema()
 	tenant, err := fields.String("tenant")
@@ -67,7 +74,7 @@ func TestActualBM25CacheRevocationBetweenLoadAndDeliveryClone(t *testing.T) {
 			Identity:    "consumer-a",
 			PolicyEpoch: 1,
 			IssuedAt:    now,
-			ExpiresAt:   now.Add(time.Minute),
+			ExpiresAt:   now.Add(10 * time.Second),
 		},
 		Now: func() time.Time { return now },
 		Authority: access.AuthorityFunc(func(context.Context, access.Snapshot) error {
@@ -104,8 +111,8 @@ func TestActualBM25CacheRevocationBetweenLoadAndDeliveryClone(t *testing.T) {
 	barrier := &cacheLoadBarrier{ResultCache: memory, entered: make(chan struct{}), release: make(chan struct{})}
 	var clones atomic.Int64
 	cached, err := retrieval.NewCachedBackend(retrieval.CacheConfig[struct{}, retrieval.NoRequestMeta, cacheMeta]{
-		Next: index, Store: barrier, TTL: time.Minute, Now: time.Now,
-		CloneMeta: func(m cacheMeta) (cacheMeta, error) { clones.Add(1); return m, nil },
+		Next: index, Store: barrier, TTL: 30 * time.Second, Now: time.Now,
+		CloneMeta: cloneAtGate(barrier, &clones, &now, mode),
 		SnapshotRequest: func(q retrieval.Query[struct{}]) (retrieval.Query[struct{}], error) {
 			return retrieval.CopyRequestOptions(q), nil
 		},
@@ -144,15 +151,54 @@ func TestActualBM25CacheRevocationBetweenLoadAndDeliveryClone(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("cache barrier never reached", ctx.Err())
 	}
-	revoked.Store(true)
+	interruptHit(mode, &revoked, &now)
 	close(barrier.release)
 	result := <-done
-	// Assert: revocation remains fatal, no cached payload is delivered or cloned downstream.
-	if !errors.Is(result.err, ragy.ErrUnavailable) || !access.IsProtectionFailure(result.err) ||
-		!result.result.IsEmpty() {
-		t.Fatal("revoked cache hit delivered", result.err)
+	// Assert. Only the scenarios expiring within CloneMeta enter that callback.
+	assertRejectedHit(t, mode, result.result, result.err, clones.Load()-before)
+}
+
+func assertRejectedHit(t *testing.T, mode string, result retrieval.ResultSet[cacheMeta], err error, clones int64) {
+	t.Helper()
+	if !errors.Is(err, ragy.ErrUnavailable) || !access.IsProtectionFailure(err) || !result.IsEmpty() {
+		t.Fatal("stale cache hit delivered", err)
 	}
-	if clones.Load() != before {
-		t.Fatal("delivery clone ran after revocation")
+	var expected int64
+	if mode == "clone-expiry" || mode == "clone-late" {
+		expected = 1
+	}
+	if clones != expected {
+		t.Fatal("unexpected delivery clone count", clones)
+	}
+}
+
+func cloneAtGate(
+	barrier *cacheLoadBarrier,
+	clones *atomic.Int64,
+	now *time.Time,
+	mode string,
+) func(cacheMeta) (cacheMeta, error) {
+	return func(m cacheMeta) (cacheMeta, error) {
+		clones.Add(1)
+		if barrier.armed.Load() {
+			switch mode {
+			case "clone-expiry":
+				*now = time.Unix(110, 0)
+			case "clone-late":
+				*now = time.Unix(111, 0)
+			}
+		}
+		return m, nil
+	}
+}
+
+func interruptHit(mode string, revoked *atomic.Bool, now *time.Time) {
+	switch mode {
+	case "revocation":
+		revoked.Store(true)
+	case "expiry":
+		*now = time.Unix(110, 0)
+	case "late":
+		*now = time.Unix(111, 0)
 	}
 }

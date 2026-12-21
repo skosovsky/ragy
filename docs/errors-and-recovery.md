@@ -1,5 +1,14 @@
 # Errors, delivery and recovery
 
+For scoped reads, `Binding.Check` requires `now < ExpiresAt` both before
+and after a successful `ValidateRead`. Equality expires the binding. Invalid
+bindings and existing cancellation stop before the callback. A denial remains
+non-skippable. Cancellation or deadline expiry during a callback stays visible
+through `errors.Is`, including alongside denial or expiry (`ragy.ErrUnavailable`).
+The public protection message excludes the underlying error text. No result,
+cache hit or pin renews authority. Check again before each external delivery.
+Only the host can coordinate that check atomically with an external effect.
+
 Inspect protection before inspecting documents or considering partial success. `access.IsProtectionFailure(err)` recognizes joined failures. Protection, expired/revoked authority and parent cancellation suppress payload and payload-bearing journals. A nonempty error-carried ResultSet never restores a separately returned empty result. Use only the returned result as payload authority; inspect errors and read coverage before accepting incomplete results.
 
 | Condition | Delivery and next action |
@@ -19,7 +28,7 @@ Inspect protection before inspecting documents or considering partial success. `
 
 Every acquired budget lease is settled once, including cancellation after reservation and before dispatch. Actual known usage is retained after a failed call; unknown usage conservatively retains reservations. A denied reservation creates no lease or dispatch. Calls are not refunded and settlement does not renew admission. Inspect [recipe budgets](../recipe/budget/README.md) and [recipe](../recipe/README.md) for precise result fields and units.
 
-Raw administration and scoped reads are different operations. A RawStore or backend administration method does not establish tenant IAM, source admission or publication consistency. Select an explicit Read binding for retrieval; capture/publish/pin through the [lifecycle protocol](../lifecycle/README.md) when snapshot consistency is required. A tenant search filter in the local quickstart is not authorization.
+Raw administration and scoped reads are different operations. A RawStore or backend administration method does not establish tenant IAM, source admission or publication consistency. Select an explicit Read binding for retrieval; capture/publish/pin through the [lifecycle protocol](../lifecycle/README.md) when snapshot consistency is required. The local quickstart puts the tenant predicate in the scoped binding.
 
 For release unknown/partial/collision states use the [release runbook](release/runbook.md). For lifecycle replay, permanent artifact reservations, pins and cleanup eligibility use the lifecycle guide. Neither successful command exit nor a freshness check establishes future availability, erasure of external sources or a distributed commit.
 
@@ -27,4 +36,15 @@ Callbacks and error methods are cooperative host code. Cancellation gates stop l
 
 `RequestBackendNode.Execute` and `RequestExecutionRetrieverNode.Execute` preserve both a callback failure and subsequent cancellation or authority denial through `errors.Is`. Protection still suppresses the entire result, execution metadata and payload-bearing partial/fusion diagnostic views. An ordinary callback failure with valid read authority retains the existing partial-result contract; callbacks are not retried.
 
-This does not provide error history after a successful native rescue. A recovered primary cause can remain only in diagnostics and become unavailable through `errors.Is` at a later SDK or host delivery gate. Consumers such as Kosmify must retain their host protection for recovered diagnostics until that separate late-gate parity is established; immediate callback/gate parity alone does not authorize removing all host cause capture.
+After a successful native rescue, keep the original `RetrievalResult` through
+[execution delivery](integration.md#execution-envelope-delivery). If a later
+`DeliverExecutionRead` gate rejects it, the error preserves recovered primary
+causes. Rebuilding the result from public fields or passing only a `ResultSet`
+to `DeliverRead` discards that history. Hosts that discard the envelope must
+retain their own diagnostics if they need those causes at publication.
+
+When a source fails as the read expires or is canceled, callers can still
+match each observed cause with `errors.Is`. The final protection error hides
+source messages. Reader and text resolution preserve failures from inner
+checks even if an outer check sees only cancellation. Treat unwrapped host
+errors as private diagnostics.

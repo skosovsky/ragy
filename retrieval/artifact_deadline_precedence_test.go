@@ -76,3 +76,20 @@ func TestStandaloneRendererPreservesTaxonomyWithoutPrivateSidePayload(t *testing
 		}
 	}
 }
+
+func TestArtifactTimerWithIndependentFailure(t *testing.T) {
+	// Arrange.
+	private := &artifactPrivatePayloadError{Secret: "private-side-payload"}
+	deadline := access.Protect(context.DeadlineExceeded)
+	mixed := &ArtifactError{Stage: "read", Cause: errors.Join(deadline, private)}
+
+	// Act.
+	err := protectArtifactFailure(mixed)
+
+	// Assert.
+	var leaked *artifactPrivatePayloadError
+	if !access.IsProtectionFailure(err) || !errors.Is(err, context.DeadlineExceeded) ||
+		!errors.Is(err, private) || errors.As(err, &leaked) || artifactTimerOnly(mixed) {
+		t.Fatal("independent failure lost or exposed")
+	}
+}

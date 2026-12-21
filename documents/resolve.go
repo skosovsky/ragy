@@ -6,6 +6,7 @@ import (
 	ragy "github.com/skosovsky/ragy"
 	"github.com/skosovsky/ragy/access"
 	"github.com/skosovsky/ragy/filter"
+	"github.com/skosovsky/ragy/internal/readfailure"
 	"github.com/skosovsky/ragy/source"
 )
 
@@ -38,10 +39,7 @@ func (h *Hydrator[TAccess, TMeta]) ResolveText(
 		return nil, err
 	}
 	resolved, err := h.resolveText(ctx, captured)
-	if gateErr := captured.Read.Check(ctx); gateErr != nil {
-		return nil, gateErr
-	}
-	if err != nil {
+	if err = readfailure.Check(ctx, captured.Read, err); err != nil {
 		return nil, access.NonSkippable(err)
 	}
 	return resolved, nil

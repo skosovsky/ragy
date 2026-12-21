@@ -258,6 +258,8 @@ func (b Binding) Snapshot() Snapshot {
 }
 
 // Check performs required freshness validation, including revocation before TTL.
+// Scoped reads require now < ExpiresAt before and after successful ValidateRead.
+// Cancellation remains discoverable alongside an authority failure or expiry.
 // Gate failure is fail-closed and cannot be converted to ordinary rescue.
 func (b Binding) Check(ctx context.Context) error {
 	if err := b.Validate(); err != nil {
@@ -273,12 +275,18 @@ func (b Binding) Check(ctx context.Context) error {
 		return Protect(fmt.Errorf("%w: authorization expired", ragy.ErrUnavailable))
 	}
 	if err := b.state.authority.ValidateRead(ctx, b.state.snapshot); err != nil {
-		return NonSkippable(err)
+		denied := NonSkippable(err)
+		if canceled := ctx.Err(); canceled != nil {
+			return &ProtectionError{Cause: errors.Join(denied, canceled)}
+		}
+		return denied
 	}
-	if err := ctx.Err(); err != nil {
-		return Protect(err)
+	expired := !b.state.now().Before(b.state.snapshot.ExpiresAt)
+	canceled := ctx.Err()
+	if expired {
+		return Protect(errors.Join(fmt.Errorf("%w: authorization expired", ragy.ErrUnavailable), canceled))
 	}
-	return nil
+	return Protect(canceled)
 }
 
 // Capabilities declare guarantees, not post-filtering after private payload loading.

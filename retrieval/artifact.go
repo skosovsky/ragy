@@ -134,6 +134,8 @@ func RuneResource(limit int64) ArtifactResource {
 // ErrArtifactLimit signals a mandatory envelope or output byte bound failure.
 var ErrArtifactLimit = errors.New("artifact resource limit")
 
+const artifactReadStage = "read"
+
 // ArtifactError provides a stable rendering-stage outcome and underlying error.
 type ArtifactError struct {
 	Stage string
@@ -183,12 +185,14 @@ func (r DefaultArtifactRenderer[TMeta]) Render(
 	opts ArtifactRenderOptions[TMeta],
 ) (RetrievalContextArtifact[TMeta], error) {
 	if err := read.Check(ctx); err != nil {
-		return RetrievalContextArtifact[TMeta]{}, protectArtifactFailure(&ArtifactError{Stage: "read", Cause: err})
+		return RetrievalContextArtifact[TMeta]{}, protectArtifactFailure(
+			&ArtifactError{Stage: artifactReadStage, Cause: err},
+		)
 	}
 	artifact, err := r.render(ctx, read, rs, opts)
 	if gateErr := read.Check(ctx); gateErr != nil {
 		return RetrievalContextArtifact[TMeta]{}, protectArtifactFailure(
-			&ArtifactError{Stage: "read", Cause: errors.Join(gateErr, err)},
+			&ArtifactError{Stage: artifactReadStage, Cause: joinArtifactGate(gateErr, err)},
 		)
 	}
 	if err != nil {
@@ -200,26 +204,39 @@ func (r DefaultArtifactRenderer[TMeta]) Render(
 	return artifact, nil
 }
 
-// protectArtifactFailure retains public cause classes while ProtectionError drops
-// unrelated joined errors that may carry private callback payloads.
+// Match all observed causes without exposing private callback objects via As.
+type artifactReadError struct{ cause error }
+
+func (*artifactReadError) Error() string          { return "artifact read failed" }
+func (e *artifactReadError) Is(target error) bool { return errors.Is(e.cause, target) }
+
+// Only collapse repeated observations of the same timer. A host error can
+// wrap a deadline and still carry an independent cause or classification.
+func joinArtifactGate(gate, callback error) error {
+	if callback == nil || (artifactTimerOnly(gate) && artifactTimerOnly(callback)) {
+		return gate
+	}
+	return errors.Join(gate, callback)
+}
+
+func artifactTimerOnly(err error) bool {
+	//nolint:errorlint // Only a direct binding failure can represent this timer.
+	if protected, ok := err.(*access.ProtectionError); ok {
+		err = protected.Cause
+	}
+	//nolint:errorlint // A matching Is method is not timer provenance.
+	return err == context.DeadlineExceeded
+}
+
 func protectArtifactFailure(err error) error {
-	protected := access.NonSkippable(err)
-	classes := []error{
-		context.Canceled, context.DeadlineExceeded,
-		ragy.ErrInvalidArgument, ragy.ErrUnsupported, ragy.ErrProtocol, ragy.ErrUnavailable,
-		ragy.ErrMissingID, ragy.ErrMissingSourceID, ragy.ErrEmptyText, ragy.ErrEmptyVector,
-		ragy.ErrInvalidPage, ragy.ErrInvalidGraph, ErrArtifactLimit,
-	}
-	var retained []error
-	for _, class := range classes {
-		if errors.Is(err, class) && !errors.Is(protected, class) {
-			retained = append(retained, class)
+	if access.IsProtectionFailure(err) {
+		//nolint:errorlint // Check the renderer’s own read stage only.
+		if stage, ok := err.(*ArtifactError); ok && stage.Stage == artifactReadStage && artifactTimerOnly(stage.Cause) {
+			return access.NonSkippable(err)
 		}
+		return access.NonSkippable(&artifactReadError{cause: err})
 	}
-	if len(retained) == 0 {
-		return protected
-	}
-	return errors.Join(protected, access.NonSkippable(errors.Join(retained...)))
+	return access.NonSkippable(err)
 }
 
 func (DefaultArtifactRenderer[TMeta]) render(
@@ -356,7 +373,7 @@ func measureArtifact(ctx context.Context, read access.Binding, text string, r Ar
 	}
 	n, err := r.Measure(ctx, text)
 	if gateErr := read.Check(ctx); gateErr != nil {
-		return 0, errors.Join(gateErr, err)
+		return 0, joinArtifactGate(gateErr, err)
 	}
 	if err != nil {
 		return 0, &ArtifactError{Stage: "measurement", Cause: err}
@@ -484,7 +501,7 @@ func mappedArtifactCandidate[TMeta any](
 ) (artifactCandidate[TMeta], error) {
 	mapped, err := mapping(candidate.document)
 	if gateErr := read.Check(ctx); gateErr != nil {
-		return candidate, errors.Join(gateErr, err)
+		return candidate, joinArtifactGate(gateErr, err)
 	}
 	if err != nil {
 		return candidate, err
@@ -509,7 +526,7 @@ func artifactSnippet[TMeta any](
 	}
 	meta, err := opts.CloneMeta(candidate.document.Meta)
 	if gateErr := read.Check(ctx); gateErr != nil {
-		return ContextSnippet[TMeta]{}, errors.Join(gateErr, err)
+		return ContextSnippet[TMeta]{}, joinArtifactGate(gateErr, err)
 	}
 	if err != nil {
 		return ContextSnippet[TMeta]{}, err
@@ -522,11 +539,11 @@ func artifactSnippet[TMeta any](
 		}
 	}
 	if gateErr := read.Check(ctx); gateErr != nil {
-		return ContextSnippet[TMeta]{}, errors.Join(gateErr, err)
+		return ContextSnippet[TMeta]{}, joinArtifactGate(gateErr, err)
 	}
 	provenance := provenanceFor(candidate.document, opts.Provenance)
 	if gateErr := read.Check(ctx); gateErr != nil {
-		return ContextSnippet[TMeta]{}, errors.Join(gateErr, err)
+		return ContextSnippet[TMeta]{}, joinArtifactGate(gateErr, err)
 	}
 	return ContextSnippet[TMeta]{
 		Contributors:      append([]ArtifactContribution(nil), candidate.contributors...),
@@ -613,7 +630,7 @@ func renderArtifactSnippet[T any](
 	}
 	formatted, err := formatContextSnippet(input, opts.FormatSnippet)
 	if gateErr := read.Check(ctx); gateErr != nil {
-		return FormattedSnippet{}, errors.Join(gateErr, err)
+		return FormattedSnippet{}, joinArtifactGate(gateErr, err)
 	}
 	if err != nil {
 		return FormattedSnippet{}, &ArtifactError{Stage: "format", Cause: err}
@@ -637,7 +654,7 @@ func cloneArtifactSnippet[TMeta any](
 ) (ContextSnippet[TMeta], error) {
 	meta, err := clone(snippet.Meta)
 	if gateErr := read.Check(ctx); gateErr != nil {
-		return ContextSnippet[TMeta]{}, errors.Join(gateErr, err)
+		return ContextSnippet[TMeta]{}, joinArtifactGate(gateErr, err)
 	}
 	if err != nil {
 		return ContextSnippet[TMeta]{}, err
