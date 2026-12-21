@@ -16,7 +16,7 @@ func TestSDKL04BillingPrecision(t *testing.T) {
 	var dto cohere.V2RerankResponse
 	// Act: official public decoder, with no corrective envelope parser.
 	err := json.Unmarshal([]byte(`{"results":[],"meta":{"billed_units":{"search_units":9007199254740993}}}`), &dto)
-	// Assert: known limitation of v2.19.0, not an upstream correctness assertion.
+	// Assert: known limitation of v2.20.1, not an upstream correctness assertion.
 	if err != nil || dto.Meta == nil || dto.Meta.BilledUnits == nil || dto.Meta.BilledUnits.SearchUnits == nil ||
 		*dto.Meta.BilledUnits.SearchUnits != 9007199254740992 {
 		t.Fatalf("SDK-L04 changed: %v %+v", err, dto.Meta)
@@ -28,7 +28,7 @@ func TestSDKL05AbsentScalars(t *testing.T) {
 	var dto cohere.V2RerankResponse
 	// Act.
 	err := json.Unmarshal([]byte(`{"results":[{}]}`), &dto)
-	// Assert: the public DTO loses required-field absence in v2.19.0.
+	// Assert: the public DTO loses required-field absence in v2.20.1.
 	if err != nil || len(dto.Results) != 1 || dto.Results[0].Index != 0 || dto.Results[0].RelevanceScore != 0 {
 		t.Fatalf("SDK-L05 changed: %v %+v", err, dto.Results)
 	}

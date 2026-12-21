@@ -50,17 +50,16 @@ func (o *Observer) Observe(ctx context.Context, event observation.Event) error {
 	putCount(span, "ragy.query.ordinal", event.Query)
 	putCount(span, "ragy.branch.ordinal", event.Branch)
 	putCount(span, "ragy.result.count", event.Completion.Count)
-	putCount(span, "ragy.usage.input_tokens", event.Completion.Usage.InputTokens)
-	putCount(span, "ragy.usage.output_tokens", event.Completion.Usage.OutputTokens)
-	putCount(span, "ragy.usage.billed_units", event.Completion.Usage.BilledUnits)
-	// Generic model stages do not reveal whether a port is chat or another
-	// operation, so no GenAI inference operation or provider identity is guessed.
+	input := event.Completion.Usage.InputTokens
 	if event.Stage == observation.StageEncoding {
 		span.SetAttributes(attribute.String("gen_ai.operation.name", "embeddings"))
-		if event.Completion.Usage.InputTokens.Known {
-			span.SetAttributes(boundedInteger("gen_ai.usage.input_tokens", event.Completion.Usage.InputTokens.Value))
-		}
+		putNamedCount(span, "ragy.usage.input_tokens", "gen_ai.usage.input_tokens", input)
+	} else {
+		// Generic model stages carry no evidence of a specific GenAI operation.
+		putCount(span, "ragy.usage.input_tokens", input)
 	}
+	putCount(span, "ragy.usage.output_tokens", event.Completion.Usage.OutputTokens)
+	putCount(span, "ragy.usage.billed_units", event.Completion.Usage.BilledUnits)
 	if event.Completion.Error != observation.ErrorNone ||
 		event.Completion.Outcome == observation.OutcomeFailed ||
 		event.Completion.Outcome == observation.OutcomeCanceled ||
@@ -79,10 +78,14 @@ func boundedInteger(name string, value uint64) attribute.KeyValue {
 	return attribute.Int64(name, int64(value))
 }
 func putCount(span trace.Span, name string, count observation.Count) {
+	putNamedCount(span, name, name, count)
+}
+
+func putNamedCount(span trace.Span, name, valueKey string, count observation.Count) {
 	span.SetAttributes(attribute.Bool(name+".known", count.Known))
 	if count.Known {
 		span.SetAttributes(
-			boundedInteger(name, count.Value),
+			boundedInteger(valueKey, count.Value),
 			attribute.Bool(name+".saturated", count.Value > math.MaxInt64),
 		)
 	}

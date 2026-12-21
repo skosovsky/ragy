@@ -1,6 +1,6 @@
 # Final public composition contract
 
-This is an external consumer package in `example.com/ragyconsumer`. Run with `GOWORK=off`: its `go.mod` resolves the public core and OTel adapter through explicit local replaces. Consumer metadata, cloning, authorities, file catalog/loader, formatting/tokenizer policies and model scripts are defined here; none enters core.
+This is an external consumer package in `github.com/skosovsky/ragy/examples/conformance`. Run with `GOWORK=off`: its `go.mod` resolves the public core and OTel adapter through explicit local replaces. Consumer metadata, cloning, authorities, file catalog/loader, formatting/tokenizer policies and model scripts are defined here; none enters core.
 
 From `examples/conformance`:
 

@@ -9,7 +9,6 @@ import (
 	"github.com/skosovsky/ragy/internal/providerhttp"
 )
 
-//nolint:unparam // Shared fixture signature permits host transport probes.
 func newSDK(key, base string, transport providerhttp.Doer) *openai.Client {
 	if providerhttp.ValidateAPIKey(key) != nil {
 		return nil

@@ -11,7 +11,7 @@ import (
 	"github.com/skosovsky/ragy/embedding"
 )
 
-func TestMaterializationCancellationPreservesAccounting(t *testing.T) {
+func TestMaterializationCancellationLeavesUsageUnknown(t *testing.T) {
 	// Arrange: completed envelope, canceled before materialization.
 	client, err := New(
 		Config{SDK: newSDK("secret", "", nil), Space: embedding.Space{
@@ -34,7 +34,7 @@ func TestMaterializationCancellationPreservesAccounting(t *testing.T) {
 	cancel()
 	// Act.
 	out, err := client.materialize(ctx, 1, wire)
-	// Assert: context beats cardinality without losing independently observed accounting.
+	// Assert cancellation takes precedence over cardinality. Usage remains unknown.
 	if !errors.Is(err, context.Canceled) || len(out.Embeddings) != 0 || out.Usage.InputTokensKnown ||
 		out.Usage.InputTokens != 0 {
 		t.Fatalf("late gate: %#v %v", out, err)

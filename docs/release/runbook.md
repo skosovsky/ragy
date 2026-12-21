@@ -1,6 +1,6 @@
 # Release from main
 
-Use Bash, Git, Python 3.10+, Make, Go, golangci-lint and govulncheck v1.8.0.
+Use Bash, Git, Python 3.10+, Make, Go, golangci-lint and govulncheck v1.11.0.
 Keep the tracked tree and index clean. Save the full tested SHA on main.
 Use an isolated test environment for databases and PDF. Never use production credentials.
 Keep the console log outside both checkouts.
@@ -29,7 +29,10 @@ make release RELEASE_SOURCE="$source_sha"
 ```
 
 Check the SHA and all test outcomes before running the last command. A skipped
-required test blocks release. CI covers lint, unit, integration and e2e only.
+required test blocks release. CI runs `make vuln`, `make lint`, `make test`,
+`make test-integration` and `make test-e2e` in that order. The scanner must report
+a valid, nonzero UTC database timestamp. Run coverage, fuzzing and benchmarks
+as part of the full release checks above.
 Use make release-patch for an independent patch. An explicit ancestor of
 local main must still fast-forward remote main. Caller files and tags stay local.
 Use one origin for github.com/skosovsky/ragy over HTTPS. Canonical SSH spelling

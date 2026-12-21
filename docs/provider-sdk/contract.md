@@ -1,8 +1,8 @@
 # Provider SDK contract (migration decision, 2026-10-11)
 
 Baseline fde95a0a25c597a6f7e168a98cef4a62e8166548. Implement before accepting
-fixtures. SDK pins selected from the public Go module registry: OpenAI v3.76.0,
-google.golang.org/genai v1.73.0, cohere-go/v2 v2.19.0.
+fixtures. SDK pins updated from the public Go module registry on 2026-12-21. OpenAI v3.111.0,
+google.golang.org/genai v1.85.0, cohere-go/v2 v2.20.1.
 
 Host supplies the official SDK client; credentials, endpoint, transport, redirect
 policy and lifecycle remain host-owned. Adapters neither close nor mutate it.
@@ -27,7 +27,8 @@ remain authoritative and retain prior callback/recovered error identities.
 
 SDK decoding semantics replace the old envelope admission policy. Available
 presence metadata is checked, unknown counters remain unknown; known valid usage
-survives domain rejection. No lossless numeric/source guarantee is made where
+survives domain rejection. Gemini text and multimodal adapters leave usage
+unknown even when the SDK exposes a prompt token count (SDK-L03). No lossless numeric/source guarantee is made where
 SDK decoding has already normalized data. Dependency limitations require entries
 in limitations.md with fixtures, version, source link and upgrade recheck.
 

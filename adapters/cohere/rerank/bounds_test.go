@@ -129,19 +129,49 @@ func TestLocalLimitsPreventDispatch(t *testing.T) {
 	}
 }
 
+type deadlineTransport struct {
+	calls atomic.Int64
+}
+
+func (d *deadlineTransport) Do(req *http.Request) (*http.Response, error) {
+	d.calls.Add(1)
+	defer req.Body.Close()
+	<-req.Context().Done()
+	return nil, req.Context().Err()
+}
+
+func TestTransportDeadline(t *testing.T) {
+	// Arrange.
+	transport := &deadlineTransport{}
+	client, err := New[struct{}](Config{
+		SDK:    newSDK("secret-key", "https://fixture.invalid", transport),
+		Model:  "model",
+		Limits: embedding.Limits{MaxResponseBytes: 32, Timeout: 20 * time.Millisecond},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Act.
+	_, err = client.Rerank(t.Context(), retrieval.UnrestrictedRead(), "secret-input", fixtureDocs())
+	// Assert.
+	if !errors.Is(err, context.DeadlineExceeded) || transport.calls.Load() != 1 ||
+		strings.Contains(err.Error(), "secret") || strings.Contains(err.Error(), "fixture.invalid") {
+		t.Fatalf("deadline or redaction failure: %v calls=%d", err, transport.calls.Load())
+	}
+}
+
 func TestTransportBoundsAndSanitization(t *testing.T) {
-	for _, mode := range []string{"oversized", "redirect", "error", "timeout", "canceled"} {
+	for _, mode := range []string{"oversized", "redirect", "error", "canceled"} {
 		t.Run(mode, func(t *testing.T) {
 			// Arrange.
 			var calls atomic.Int64
-			released := make(chan struct{})
-			server := httptest.NewServer(transportHandler(mode, &calls, released))
+			server := httptest.NewServer(transportHandler(mode, &calls))
 			defer server.Close()
 			client, err := New[struct{}](
 				Config{
 					SDK:    newSDK("secret-key", server.URL, nil),
 					Model:  "model",
-					Limits: embedding.Limits{MaxResponseBytes: 32, Timeout: 20 * time.Millisecond},
+					Limits: embedding.Limits{MaxResponseBytes: 32},
 				},
 			)
 			if err != nil {
@@ -154,7 +184,6 @@ func TestTransportBoundsAndSanitization(t *testing.T) {
 			}
 			// Act.
 			_, err = client.Rerank(ctx, retrieval.UnrestrictedRead(), "secret-input", fixtureDocs())
-			close(released)
 			// Assert.
 			if err == nil || strings.Contains(err.Error(), "secret") || strings.Contains(err.Error(), server.URL) {
 				t.Fatalf("unsafe error: %v", err)
@@ -166,12 +195,14 @@ func TestTransportBoundsAndSanitization(t *testing.T) {
 			if calls.Load() != want {
 				t.Fatalf("calls=%d want=%d", calls.Load(), want)
 			}
-			assertTimeout(t, mode, err)
+			if errors.Is(err, context.DeadlineExceeded) {
+				t.Fatal("deadline masked the expected response")
+			}
 		})
 	}
 }
 
-func transportHandler(mode string, calls *atomic.Int64, released <-chan struct{}) http.HandlerFunc {
+func transportHandler(mode string, calls *atomic.Int64) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		switch mode {
@@ -182,15 +213,6 @@ func transportHandler(mode string, calls *atomic.Int64, released <-chan struct{}
 		case "error":
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = io.WriteString(w, "secret-key secret-input")
-		case "timeout":
-			<-released
 		}
-	}
-}
-
-func assertTimeout(t *testing.T, mode string, err error) {
-	t.Helper()
-	if mode == "timeout" && !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("timeout=%v", err)
 	}
 }

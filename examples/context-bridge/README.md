@@ -19,14 +19,16 @@ The demo commits approved canonical knowledge, supplies deliberately hostile ind
 
 The durable codec stores source evidence, native scores and uncertainty without private domain metadata. Native score absence remains absent. Search ranking uses reciprocal ordinal; native signals and scales are separate evidence. A final rewrite/truncation leaves source-only support evidence but clears final-text spans and marks delivery uncertain. Prefix/suffix wrapping translates exact final-text spans.
 
-Portable verification from the repository root:
+Run both checks from the repository root.
 
 ```sh
-make test-integration
+make test-integration MODULES=tooling
+make test-e2e MODULES=tooling
 ```
 
-Go integration tests copy the consumer into a temporary module. Checkout mode uses
-current ragy source and pinned memy/contexty revisions fetched into disposable
-repositories; no sibling checkout is required. Published mode drops all replacements
-and resolves a pinned baseline with GOWORK=off. Both run semantic race tests and the
-demo. Release supplies its exact new version to the published consumer test.
+Integration builds the candidate from tracked files and tests the bridge
+through a local module proxy. E2E tests the checkout with its pinned memy
+and contexty releases and separately checks the published v0.11.1 examples
+from that release. Both archive profiles run the race tests and demo with
+GOWORK=off and without replacements. To select a different published release
+after all its tags resolve, set `RAGY_PUBLISHED_VERSION` for the E2E command.

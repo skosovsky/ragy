@@ -192,25 +192,29 @@ func TestSummaryInvalidatesDeletionRevocationExpiryAndPublicationChange(t *testi
 	}
 }
 
+func configureSourceDeletion(f *fixture, stage string) {
+	if stage == "counting" {
+		f.config.CountInputTokens = func(graphsummary.ModelInput) (uint64, error) { f.deleted = true; return 32, nil }
+		return
+	}
+	quote := f.config.Quote
+	f.config.Quote = func(ctx context.Context, input graphsummary.Stage) (budget.Reservation, error) {
+		if stage == "pricing" || f.calls == 1 {
+			f.deleted = true
+		}
+		return quote(ctx, input)
+	}
+	if stage == "partial-stop" {
+		f.limits.Limits.ModelCalls = 1
+	}
+}
+
 func TestSummarySourceDeletionDuringPricingOrCountingPreventsDispatch(t *testing.T) {
 	for _, stage := range []string{"pricing", "counting", "partial-stop"} {
 		t.Run(stage, func(t *testing.T) {
 			// Arrange.
 			f := newFixture(t)
-			if stage == "counting" {
-				f.config.CountInputTokens = func(graphsummary.ModelInput) (uint64, error) { f.deleted = true; return 32, nil }
-			} else {
-				quote := f.config.Quote
-				f.config.Quote = func(ctx context.Context, input graphsummary.Stage) (budget.Reservation, error) {
-					if stage == "pricing" || f.calls == 1 {
-						f.deleted = true
-					}
-					return quote(ctx, input)
-				}
-				if stage == "partial-stop" {
-					f.limits.Limits.ModelCalls = 1
-				}
-			}
+			configureSourceDeletion(f, stage)
 			// Act.
 			result, ledger, err := run(context.Background(), t, f, true)
 			// Assert.

@@ -4,7 +4,7 @@ Ragy is a typed, capability-specific retrieval toolkit for host-defined business
 
 ## Install and run locally
 
-The core module requires Go **1.27.1 or later** (`go.mod`). CI compiler and linter versions are pinned in `.github/workflows/ci.yml`; record the actual compiler/profile for your deployment. The core has no external runtime dependency. Choose a reviewed module version when reproducibility is required.
+The core module requires Go **1.27.5 or later** (`go.mod`). CI compiler and linter versions are pinned in `.github/workflows/ci.yml`; record the actual compiler/profile for your deployment. Rebuild existing binaries with the updated compiler. CI checks each module independently with GOWORK=off using lint, race, integration, e2e and vulnerability profiles. Reachable vulnerabilities and scanner errors block acceptance. Record import-only findings separately. See [verification](docs/verification.md) for the workspace cross-check. The core has no external runtime dependency. Choose a reviewed module version when reproducibility is required.
 
 ```sh
 mkdir ragy-demo

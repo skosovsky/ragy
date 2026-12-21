@@ -6,14 +6,22 @@ Existing capability wrappers preserve request/result contracts, capability admis
 
 The observer creates a span only for a real completion, with local elapsed start/end timestamps. No started span map is retained, so shared exporters and sessions restarting ordinal 1 cannot collide or leak unfinished operations. Operation/parent/query/branch ordinals are span attributes; the parent ordinal refers to the core session, while the OTel parent is the span from the supplied context. Unknown query/branch/count/usage has an explicit `.known=false` attribute and no fabricated value. Counters over signed OTel integer capacity saturate and carry `.saturated=true`. No ordinal is a metric label. Canceled denotes local observation only, not confirmed remote cancellation or billing reversal.
 
-Semantic conventions use the **OpenTelemetry 1.38.0 GenAI development subset**, with `gen_ai.operation.name=embeddings` and known `gen_ai.usage.input_tokens` only for identified encoding operations; `error.type` follows the general error convention. These generic library spans do not assert complete provider/client GenAI conformance: provider/model are unavailable and intentionally omitted; wrapper span names and all library-specific diagnostics are `ragy.*`. A generic model port does not prove a chat operation, so no `gen_ai.operation.name=chat` is guessed. There is no content export opt-in in this diagnostic adapter; controlled evidence export belongs to the core evidence API.
+### Embedding attributes
 
-TASK-17 selected the explicit released 1.38.0 subset. Its upstream verification is dated evidence; this adapter does not assert conformance to newer or moving upstream conventions. The links below include the pinned contract and upstream documentation/release inventory; they do not attest present release versions:
+This adapter shares the embedding subset of [GenAI v0.1.0](https://github.com/open-telemetry/semantic-conventions-genai/tree/d0e74ba6c48bcc4ded473b1828a8212f06b23753)
+with the metry profile `metry.genai.semconv.0.1.0.v1`. No metry dependency is needed.
+Both keys from the [1.38.0 subset](https://github.com/open-telemetry/semantic-conventions/blob/v1.38.0/docs/gen-ai/gen-ai-spans.md)
+retain their meaning. Encoding spans use `gen_ai.operation.name=embeddings` and
+`gen_ai.usage.input_tokens` for a known inclusive request total. Unknown totals
+omit the number. A known zero exports integer zero. For session counts above
+MaxInt64 the value is clamped and `ragy.usage.input_tokens.saturated` is true.
 
-- [Pinned 1.38.0 GenAI span conventions](https://github.com/open-telemetry/semantic-conventions/blob/v1.38.0/docs/gen-ai/gen-ai-spans.md)
-- [Upstream semantic conventions](https://opentelemetry.io/docs/specs/semconv/)
-- [Upstream GenAI development span conventions](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-spans.md)
-- [GenAI repository releases](https://github.com/open-telemetry/semantic-conventions-genai/releases)
+Move encoding queries from `ragy.usage.input_tokens` to `gen_ai.usage.input_tokens`.
+There is one numeric attribute per input count. The library retains its own
+`.known` and `.saturated` flags. Other stages still use the library counter.
+These are internal diagnostic spans. The host supplies the parent context.
+The adapter exports no content, addresses or provider/model guesses and does
+not claim the complete GenAI client span schema.
 
 Core [session accounting](../../../observation/README.md) counts callback attempts,
 rejected operation pairs and callback failures separately. This observer ignores

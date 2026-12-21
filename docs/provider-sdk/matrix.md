@@ -1,7 +1,6 @@
 # Current → SDK → ragy matrix
 
-SDK inventory verified from official public repositories and Go module registry
-2026-10-11. Pins: OpenAI v3.76.0, genai v1.73.0, cohere-go/v2 v2.19.0.
+Go module registry snapshot 2026-12-21. Pins: OpenAI v3.111.0, genai v1.85.0, cohere-go/v2 v2.20.1.
 Wire protocol/DTO/auth/errors are SDK-owned; domain admission/mapping is ragy-owned;
 identity, credentials/HTTP transport/client lifecycle are host-owned.
 
@@ -9,7 +8,7 @@ identity, credentials/HTTP transport/client lifecycle are host-owned.
 |---|---|---|---|
 | OpenAI dense New APIKey/Model/Space/BaseURL/HTTPClient/Limits; Embed | Client.Embeddings.New | Implemented; SDK injection replaces credentials/URL/Doer; ordered string batch, float encoding, dimensions except ada-002 | dense HTTP fixtures; explicit metadata index/cardinality/model/dimension/finite admission; prompt_tokens known by field metadata; billed unknown |
 | OpenAI structured New[T]/CountInputTokens/Call and recipe bindings | Client.Chat.Completions.New | Implemented; chat preserved, strict JSON schema/store=false/max_completion_tokens; host validator/tokenizer retained | structured request/recipe/extraction/summary/publication fixtures; schema before dispatch, usage before refusal/domain reject, protected admission/final delivery retained |
-| Gemini dense New/Space/Embed | Client.Models.EmbedContent, BackendGeminiAPI | Implemented; one batch, task types model001, text prefixes model2, output dimension | dense batch/local/adversarial fixtures; SDK-L03 unknown usage/echo fields; SDK-L01 byte representation change |
+| Gemini dense New/Space/Embed | Client.Models.EmbedContent, BackendGeminiAPI | Implemented; one batch, task types model001, text prefixes model2, output dimension | dense batch/local/adversarial fixtures; SDK-L03 adapter reports Unknown despite SDK usage metadata, no verified model echo; SDK-L01 byte representation change |
 | Gemini multimodal New/Space/Embed | Models.EmbedContent with Content.Parts/Blob | Implemented; model2 text and inline PNG/JPEG, up to six images, one vector per input | multimodal HTTP fixture asserts bytes, MIME, content order and count; no text-only substitute |
 | Cohere New[TMeta]/Rerank/RerankWithUsage | Client.V2.Rerank(V2RerankRequest) | Implemented; query/documents/top_n=count; complete ranking sorted finite scores, source docs/history/metadata/resolver retained | rerank access/bounds/client fixtures; observed search units retained before rejection; input tokens unknown; SDK-L04/L05 |
 | All migrated encoded request/response caps | Public parameter/response DTOs | SDK-limited representation bounds, not wire budget | SDK-L01; SDK owns wire decoding, no alternate HTTP/parser path |
@@ -35,7 +34,7 @@ model/backend certification.
 |---|---|
 | dense.Config.Space + optional Model | SDK model=Space.Model; constructor equality/profile validation, ErrInvalidArgument/ErrUnsupported; returned Space is unchanged host identity |
 | dense.Request.Inputs/Purpose/RequireRemoteTokenBound | ordered SDK text inputs; OpenAI symmetric; Gemini task/prefix mapping; empty/count/UTF-8/aggregate bytes validation; remote-bound flag ErrUnsupported before dispatch |
-| dense.Result.Embeddings/Usage | SDK ordered vectors or OpenAI indexed vectors → host Space + float32; invalid/missing/duplicate/range indices/cardinality/dimension/nonfinite ErrProtocol; empty embeddings on failure; valid independently exposed usage retained |
+| dense.Result.Embeddings/Usage | SDK ordered vectors or OpenAI indexed vectors → host Space + float32; invalid/missing/duplicate/range indices/cardinality/dimension/nonfinite ErrProtocol; empty embeddings on failure; OpenAI retains valid observed usage, Gemini reports Unknown (SDK-L03) |
 | multimodal.Request.Inputs[].Parts Kind/Text/MIME/Bytes/URL | ordered genai.Content/Part/Blob; text or inline PNG/JPEG; no fetched URL/file; Kind/MIME unsupported before I/O; borrowed immutable input bytes, transferred vectors |
 | embedding.Limits MaxInputs/MaxInputBytes | local exact aggregate/count validation; Cohere query participates in count/bytes; negative invalid, zero finite defaults |
 | embedding.Limits MaxRequestBytes/MaxResponseBytes/Timeout/MaxVectorRows | public DTO caps + earlier deadline; dense has no matrix rows; no remote token/billing bound; SDK-L01 describes changed wire guarantees |
@@ -52,4 +51,4 @@ Embedding/completion/rerank operations are synchronous, with no adapter consumer
 stream API. Stopping a host consumer propagates its context cancellation through
 the synchronous call and existing core delivery gates. No claim of remote effect
 rollback. In-flight/post-response cancellation and concurrency are fixture-tested;
-SDK-L06 identifies the upstream headers-cancel body lifecycle limitation.
+SDK-L06 verifies response cleanup when cancellation coincides with receipt of headers.

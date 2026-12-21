@@ -35,7 +35,7 @@ func ExampleClient_Embed() {
 	cancel() // Demonstrates error/accounting handling without a provider dispatch.
 	out, err := encoder.Embed(ctx, root.Request{Inputs: []string{"question"}, Purpose: embedding.Query})
 	if err != nil {
-		// Observed usage may be known after rejected materialization; never consume vectors on error.
+		// Gemini usage is unknown. Never consume vectors on error.
 		fmt.Println(errors.Is(err, context.Canceled), out.Usage.InputTokensKnown, len(out.Embeddings))
 	}
 	// Output: true false 0

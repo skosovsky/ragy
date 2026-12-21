@@ -1,6 +1,6 @@
 # OpenAI dense embeddings
 
-Official SDK pin: openai-go/v3 v3.76.0. Inject `Config.SDK *openai.Client`; host owns credentials, endpoint, HTTP client and lifecycle. Supports text-embedding-3-small (1–1536), large (1–3072), ada-002 (1536). Dimensions/float encoding are explicit; purpose is symmetric. Index/cardinality/model/dimension/finite validation remains local; prompt_tokens presence controls Known. No normalization.
+Official SDK pin: openai-go/v3 v3.111.0. Inject `Config.SDK *openai.Client`; host owns credentials, endpoint, HTTP client and lifecycle. Supports text-embedding-3-small (1–1536), large (1–3072), ada-002 (1536). Dimensions/float encoding are explicit; purpose is symmetric. Index/cardinality/model/dimension/finite validation remains local; prompt_tokens presence controls Known. No normalization.
 
 MaxInputs/MaxInputBytes are local admission. MaxRequestBytes/MaxResponseBytes now
 bound public SDK representations, not retained network bytes or peak allocation.

@@ -28,9 +28,13 @@ Official sources verified 2026-10-06:
 - [Dense API](https://jina.ai/news/jina-embeddings-v3-a-frontier-multilingual-embedding-model/)
 - [ColBERT API](https://jina.ai/news/jina-colbert-v2-multilingual-late-interaction-retriever-for-embedding-and-reranking/)
 
-Fixtures do not attest live service. Smoke tests require `RAGY_LIVE_PROVIDERS=1`
-and `JINA_API_KEY`; absent opt-in/credentials explicitly skips. Enabled smoke
-makes a billable request.
+Local fixtures run without provider access. For optional billable diagnostics,
+preview `make live-list LIVE_PROBE=jina-dense` or `make live-list LIVE_PROBE=jina-tensor`
+from the repository root. Follow the [diagnostic procedure](../../docs/LIVE.md)
+only with explicit approval, a separate test project and an enforced budget.
+Each probe requires `RAGY_LIVE_PROVIDERS=1` and `JINA_API_KEY`. Without this
+profile the approved Make invocation reports `NOT_RUN missing-profile` and exits
+with a nonzero status. Running the Go probe directly without its settings fails.
 
 See [identity, units, JSON normalization, accounting and ownership](../../embedding/README.md).
 Valid observed usage survives rejected vector/result materialization; error

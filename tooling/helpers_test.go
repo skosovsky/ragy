@@ -24,6 +24,7 @@ func command(t *testing.T, dir string, env []string, argv ...string) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
 	defer cancel()
+	inventory := argv[0] == "git" && len(argv) > 1 && argv[1] == "ls-files"
 	if argv[0] == "git" {
 		argv = append(
 			[]string{"git", "-c", "commit.gpgSign=false", "-c", "tag.gpgSign=false", "-c", "push.gpgSign=false"},
@@ -37,7 +38,17 @@ func command(t *testing.T, dir string, env []string, argv ...string) string {
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
+		if inventory {
+			t.Fatalf(
+				"inventory environment error: Git and a readable checkout index are required: %v\n%s",
+				err,
+				&stderr,
+			)
+		}
 		t.Fatalf("%s: %v\n%s\n%s", strings.Join(argv, " "), err, &stdout, &stderr)
+	}
+	if inventory && stdout.Len() == 0 {
+		t.Fatal("inventory environment error: missing or empty Git index (no tracked files returned)")
 	}
 	return strings.TrimSpace(stdout.String())
 }

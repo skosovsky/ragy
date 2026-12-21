@@ -173,7 +173,7 @@ func (c *Client) materialize(
 	inputCount int,
 	response genai.EmbedContentResponse,
 ) (dense.Result, error) {
-	// SDK-L03: Gemini API response converter discards usageMetadata/model/shape.
+	// SDK-L03: genai exposes UsageMetadata. This adapter still returns unknown usage.
 	// No counter inference or alternate envelope parser is permitted.
 	if err := ctx.Err(); err != nil {
 		return dense.Result{}, err

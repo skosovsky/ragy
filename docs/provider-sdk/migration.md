@@ -36,7 +36,7 @@ encoder, err := dense.New(dense.Config{SDK:sdk, Space:space, Limits:limits})
 
 Use the same Config for multimodal with model `gemini-embedding-2`. URL now excludes
 `/v1beta`: SDK adds APIVersion. Gemini `DefaultBaseURL` now equals the SDK origin. Inline bytes/MIME/order are preserved. Tokens are
-Unknown because the public SDK embedding response discards usageMetadata.
+Unknown in the adapter even when genai v1.85.0 exposes a positive PromptTokenCount.
 
 Cohere:
 

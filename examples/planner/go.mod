@@ -1,6 +1,6 @@
 module github.com/skosovsky/ragy/examples/planner
 
-go 1.27.1
+go 1.27.5
 
 replace github.com/skosovsky/ragy => ../..
 

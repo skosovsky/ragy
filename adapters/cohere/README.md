@@ -1,6 +1,6 @@
 # Cohere reranking
 
-Official SDK pin: cohere-go/v2 v2.19.0. Inject `Config.SDK *client.Client`; host owns token/endpoint/transport. V2.Rerank requests top_n=document count. Complete finite ranking preserves original documents/metadata/resolver/score history and protected delivery. Partial replies reject with error and independently observed billing. Scores are model-native, not probabilities. Search units use SDK float64 precision; input tokens remain unknown.
+Official SDK pin: cohere-go/v2 v2.20.1. Inject `Config.SDK *client.Client`; host owns token/endpoint/transport. V2.Rerank requests top_n=document count. Complete finite ranking preserves original documents/metadata/resolver/score history and protected delivery. Partial replies reject with error and independently observed billing. Scores are model-native, not probabilities. Search units use SDK float64 precision; input tokens remain unknown.
 
 MaxInputs/MaxInputBytes are local admission. MaxRequestBytes/MaxResponseBytes now
 bound public SDK representations, not retained network bytes or peak allocation.

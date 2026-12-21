@@ -28,13 +28,13 @@ func newReleaseFixture(t *testing.T) releaseFixture {
 	write(t, filepath.Join(repo, "scripts/release.sh"), read(t, filepath.Join(repoRoot(t), "scripts/release.sh")))
 	write(t, filepath.Join(repo, "scripts/graph.py"), read(t, filepath.Join(repoRoot(t), "scripts/graph.py")))
 	write(t, filepath.Join(repo, "docs/releases/v0.12.0/NOTICE.md"), []byte("fixture notice"))
-	write(t, filepath.Join(repo, "go.mod"), []byte("module github.com/skosovsky/ragy\n\ngo 1.27.1\n"))
+	write(t, filepath.Join(repo, "go.mod"), []byte("module github.com/skosovsky/ragy\n\ngo 1.27.5\n"))
 	write(t, filepath.Join(repo, "fixture.go"), []byte("package fixture\n"))
 	write(
 		t,
 		filepath.Join(repo, "packages/Demo/go.mod"),
 		[]byte(
-			"module github.com/skosovsky/ragy/packages/Demo\n\ngo 1.27.1\n\nrequire github.com/skosovsky/ragy v0.0.0\n\nreplace github.com/skosovsky/ragy => ../..\n",
+			"module github.com/skosovsky/ragy/packages/Demo\n\ngo 1.27.5\n\nrequire github.com/skosovsky/ragy v0.0.0\n\nreplace github.com/skosovsky/ragy => ../..\n",
 		),
 	)
 	write(

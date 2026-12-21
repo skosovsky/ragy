@@ -1,6 +1,6 @@
 # Official SDK migration
 
-Inject `Config.SDK *openai.Client` (openai-go/v3 v3.76.0), with host-owned credentials,
+Inject `Config.SDK *openai.Client` (openai-go/v3 v3.111.0), with host-owned credentials,
 endpoint and HTTP lifecycle. Public SDK chat/completions remains the operation.
 Byte caps bound SDK representations; provider envelope fidelity is SDK-limited.
 Host schema/content validation, CountTokens, refusal/incomplete semantics,
@@ -112,8 +112,7 @@ that explicit host configuration and execution.
 Endpoint, URL policy and credentials belong to the host SDK configuration.
 See SDK-L07 for escaped/custom URL differences. No adapter BaseURL/HTTPClient
 fallback remains. Context cancellation wins at delivery and SDK error causes are
-preserved behind sanitized strings. SDK-L06 documents a headers-cancel body-close
-limitation; this adapter does not promise that defect is fixed.
+preserved behind sanitized strings. The SDK closes the response body when cancellation coincides with receipt of headers. The local SDK-L06 fixture checks a single close.
 
 Choice index is required/nonnull zero using public SDK metadata. Content/schema
 validation is independent of envelope decoding. See the limitation registry for

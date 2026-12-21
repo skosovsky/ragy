@@ -8,12 +8,31 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/genai"
+
 	root "github.com/skosovsky/ragy/dense"
 	"github.com/skosovsky/ragy/embedding"
 )
 
-// TestSDKL03DiscardedFields documents genai v1.73.0, not corrected upstream behavior.
-func TestSDKL03DiscardedFields(t *testing.T) {
+func TestSDKEmbeddingUsageMetadata(t *testing.T) {
+	// Arrange.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"embeddings":[{"values":[1,2]}],"usageMetadata":{"promptTokenCount":7}}`)
+	}))
+	t.Cleanup(server.Close)
+	sdk := newSDK("fixture", server.URL, server.Client())
+	if sdk == nil {
+		t.Fatal("missing SDK client")
+	}
+	// Act.
+	result, err := sdk.Models.EmbedContent(t.Context(), "gemini-embedding-001", genai.Text("text"), nil)
+	// Assert.
+	if err != nil || result == nil || result.UsageMetadata == nil || result.UsageMetadata.PromptTokenCount != 7 {
+		t.Fatalf("missing SDK usage metadata: %+v %v", result, err)
+	}
+}
+
+func TestAdapterUnknownUsageAndUnverifiedFields(t *testing.T) {
 	for _, extra := range []string{`,"usageMetadata":{"promptTokenCount":7}`, `,"model":"contradictory"`, `,"shape":[2]`} {
 		t.Run(extra, func(t *testing.T) {
 			// Arrange.
@@ -30,7 +49,7 @@ func TestSDKL03DiscardedFields(t *testing.T) {
 				context.Background(),
 				root.Request{Inputs: []string{"text"}, Purpose: embedding.Query},
 			)
-			// Assert: absent public SDK counters remain unknown; echo is not an attestation.
+			// Assert: the adapter currently omits SDK counters and cannot attest model identity.
 			if err != nil || len(result.Embeddings) != 1 || result.Usage.InputTokensKnown {
 				t.Fatalf("SDK-L03 changed: %+v %v", result, err)
 			}

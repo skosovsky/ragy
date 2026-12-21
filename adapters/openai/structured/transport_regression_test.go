@@ -21,11 +21,11 @@ func (f transportFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 
 type regressionBody struct {
 	read   func([]byte) (int, error)
-	closed bool
+	closes int
 }
 
 func (b *regressionBody) Read(p []byte) (int, error) { return b.read(p) }
-func (b *regressionBody) Close() error               { b.closed = true; return nil }
+func (b *regressionBody) Close() error               { b.closes++; return nil }
 
 func TestStructuredContextTransport(t *testing.T) {
 	for _, name := range []string{"body_deadline", "body_cancel", "body_io", "transport_deadline", "transport_cancel", "transport_io", "headers_cancel", "body_wrapped_deadline", "body_wrapped_cancel", "transport_wrapped_deadline", "transport_wrapped_cancel"} {
@@ -86,11 +86,8 @@ func checkStructuredContextTransport(t *testing.T, name string) {
 	if !errors.Is(err, want) || output.Value != "" || usage != (structured.Usage{}) || calls != 1 {
 		t.Fatal(output, usage, err, calls)
 	}
-	if name == "headers_cancel" && body.closed {
-		t.Fatal("SDK-L06 changed: body now closed")
-	}
-	if name != "headers_cancel" && !strings.HasPrefix(name, "transport_") && !body.closed {
-		t.Fatal("body not closed")
+	if !strings.HasPrefix(name, "transport_") && body.closes != 1 {
+		t.Fatalf("response body closed %d times, want once", body.closes)
 	}
 	if strings.Contains(err.Error(), "private") {
 		t.Fatal("private transport error leaked", err)

@@ -8,21 +8,33 @@ on:
 permissions:
   contents: read
 env:
+  GIT_ALLOW_PROTOCOL: 'https:file'
   GOWORK: 'off'
   RELEASE_GATE: '1'
   CGO_ENABLED: '1'
-  GO_VERSION: '1.27.2'
-  LINT_VERSION: '2.14.0'
+  GO_VERSION: '1.27.5'
+  GOTOOLCHAIN: 'local'
+  LINT_VERSION: '2.16.0'
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: Disable Git signing before checkout
+        shell: bash
+        run: |
+          n=${GIT_CONFIG_COUNT:-0}
+          for key in commit.gpgSign tag.gpgSign push.gpgSign; do
+            echo "GIT_CONFIG_KEY_$n=$key" >> "$GITHUB_ENV"
+            echo "GIT_CONFIG_VALUE_$n=false" >> "$GITHUB_ENV"
+            n=$((n+1))
+          done
+          echo "GIT_CONFIG_COUNT=$n" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-go@v7.0.0
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: '**/go.sum'
@@ -33,8 +45,8 @@ jobs:
             printf '\n[download] %s\n' "$module"
             (cd "$module" && go mod download all) || exit "$?"
           done
-      - name: Install scanner for the offline fixture
-        run: go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
+      - name: Install pinned scanner
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
       - name: Install pinned linter
         shell: bash
         run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v${{ env.LINT_VERSION }}
@@ -43,8 +55,11 @@ jobs:
         shell: bash
         run: |
           python3 -m venv "$RUNNER_TEMP/ragy-pdf"
-          "$RUNNER_TEMP/ragy-pdf/bin/pip" install pdfplumber==0.11.9 pypdf==6.10.0
+          "$RUNNER_TEMP/ragy-pdf/bin/pip" install pdfplumber==0.11.11 pypdf==7.4.2
           echo "RAGY_PDF_PYTHON=$RUNNER_TEMP/ragy-pdf/bin/python" >> "$GITHUB_ENV"
+      # Fail closed on reachable vulnerabilities or an unavailable scanner/database.
+      - name: Scan standalone graphs
+        run: make vuln
       - name: Lint
         run: make lint
       - name: Unit tests

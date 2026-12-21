@@ -136,6 +136,7 @@ esac
 }
 
 func TestMakeTaggedProfilesExcludeOrdinaryTests(t *testing.T) {
+	t.Parallel()
 	// Arrange: an ordinary test fails if either tagged profile executes it.
 	root := makeFixture(t)
 	write(
@@ -209,8 +210,10 @@ func makeToolPath(t *testing.T, root, script string) []string {
 }
 
 func TestMakeRejectsMissingProfileAndVulnerableFixture(t *testing.T) {
+	t.Parallel()
 	for _, profile := range []string{"test-e2e", "test-integration", "vuln"} {
 		t.Run(profile, func(t *testing.T) {
+			t.Parallel()
 			// Arrange.
 			root := makeFixture(t)
 			write(t, filepath.Join(root, "fixture.go"), []byte("package fixture\n"))
@@ -229,7 +232,7 @@ func TestMakeRejectsMissingProfileAndVulnerableFixture(t *testing.T) {
 			scanner := filepath.Join(root, "govulncheck")
 			write(t, scanner, []byte(`#!/bin/sh
 if [ "$1" = -version ]; then
-  printf 'Scanner: govulncheck@v1.8.0\nDB updated: fixture\n'
+  printf 'Scanner: govulncheck@v1.11.0\nDB updated: 2026-01-01 00:00:00 +0000 UTC\n'
   exit 0
 fi
 echo vulnerable-fixture
@@ -288,6 +291,7 @@ func TestReleaseRejectsSkippedBenchmark(t *testing.T) {
 }
 
 func TestMakeDetectsReplacedDeclaration(t *testing.T) {
+	t.Parallel()
 	// Arrange.
 	root := makeFixture(t)
 	for _, tag := range []string{"integration", "!integration"} {
@@ -305,6 +309,7 @@ func TestMakeDetectsReplacedDeclaration(t *testing.T) {
 }
 
 func TestMakeCountsSameNameAcrossPackages(t *testing.T) {
+	t.Parallel()
 	// Arrange.
 	root := makeFixture(t)
 	for _, pkg := range []string{"fixture", "fixture_test"} {
@@ -320,6 +325,7 @@ func TestMakeCountsSameNameAcrossPackages(t *testing.T) {
 }
 
 func TestMakeRejectsFuzzOnlyOrdinaryTest(t *testing.T) {
+	t.Parallel()
 	// Arrange.
 	root := makeFixture(t)
 	write(t, filepath.Join(root, "fixture.go"), []byte("package fixture\n"))
@@ -338,6 +344,7 @@ func TestMakeRejectsFuzzOnlyOrdinaryTest(t *testing.T) {
 }
 
 func TestMakeRejectsSilentTestMain(t *testing.T) {
+	t.Parallel()
 	// Arrange. An absent prerequisite makes TestMain return before discovery.
 	root := makeFixture(t)
 	write(t, filepath.Join(root, "probe_test.go"), []byte(`//go:build integration
@@ -370,6 +377,7 @@ func Example() {}
 }
 
 func TestMakeCountsRunnableExamples(t *testing.T) {
+	t.Parallel()
 	// Arrange.
 	root := makeFixture(t)
 	write(t, filepath.Join(root, "example_test.go"), []byte(`package fixture
@@ -387,6 +395,7 @@ func Example_unlisted() {}
 }
 
 func TestMakeRejectsFailureWithSuccessfulExit(t *testing.T) {
+	t.Parallel()
 	// Arrange.
 	root := makeFixture(t)
 	write(t, filepath.Join(root, "fail_test.go"), []byte(`package fixture
@@ -476,6 +485,7 @@ echo '{"Action":"pass","Test":"TestLiveProviderSmoke","Package":"github.com/skos
 }
 
 func TestOptionalFilesStayOutsideMandatoryDiscovery(t *testing.T) {
+	t.Parallel()
 	// Arrange. Even an inherited live tag cannot add a provider to ordinary tests.
 	root := makeFixture(t)
 	write(

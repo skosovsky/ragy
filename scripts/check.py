@@ -1,5 +1,6 @@
 """Run one Make profile in one module, keeping go test events and discovery separate."""
 from collections import Counter
+from datetime import datetime
 from functools import cache
 import json
 import os
@@ -165,9 +166,18 @@ def fuzz():
 def vuln():
     version = capture("govulncheck", "-version")
     print(version, flush=True)
-    if not re.search(r"^Scanner: govulncheck@v1\.8\.0$", version, re.M):
-        sys.exit("expected govulncheck v1.8.0")
-    if not re.search(r"^DB updated: .+", version, re.M):
+    if not re.search(r"^Scanner: govulncheck@v1\.11\.0$", version, re.M):
+        sys.exit("expected govulncheck v1.11.0")
+    dates = re.findall(r"^DB updated:(.*)$", version, re.M)
+    stamp = re.fullmatch(r" (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})(?:\.\d{1,9})? \+0000 UTC",
+                         dates[0]) if len(dates) == 1 else None
+    if not stamp:
+        sys.exit("unknown vulnerability database status")
+    try:
+        updated = datetime.fromisoformat(stamp[1])
+    except ValueError:
+        sys.exit("unknown vulnerability database status")
+    if updated == datetime.min:
         sys.exit("unknown vulnerability database status")
     code = subprocess.call(["govulncheck", "./..."])
     print("govulncheck exit", code)

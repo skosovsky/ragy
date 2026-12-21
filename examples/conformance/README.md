@@ -1,9 +1,11 @@
 # External adapter conformance
 
-This module uses the import path `example.com/ragyconsumer`, outside ragy's module
-namespace. It imports the public `contracttest` package and supplies its own intent,
-request metadata, source metadata and schema fields. No internal helper imports or
-workspace resolution are needed:
+The module `github.com/skosovsky/ragy/examples/conformance` imports the
+public `contracttest` package and supplies its own intent, request metadata,
+source metadata and schema fields. It uses local module replacements.
+The separate tooling test `TestIntegrationReleaseArtifacts` builds
+`example.invalid/releaseconsumer` with blank imports of the public packages
+from the candidate archives, without local replacements.
 
 ```sh
 cd examples/conformance

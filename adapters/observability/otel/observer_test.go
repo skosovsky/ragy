@@ -86,7 +86,7 @@ func (e *privacyEncoder) Embed(context.Context, dense.Request) (dense.Result, er
 }
 func TestWrapperErrorsNeverExportRawErrorOrInputs(t *testing.T) {
 	// Arrange.
-	const secret = "Bearer-secret https://private.example/doc#person"
+	const secret = "Bearer-secret https://private.example/doc#person private-failure"
 	exporter := tracetest.NewInMemoryExporter()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 	t.Cleanup(func() { _ = provider.Shutdown(context.Background()) })
@@ -96,15 +96,24 @@ func TestWrapperErrorsNeverExportRawErrorOrInputs(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Act.
-	_, gotErr := wrapped.Embed(context.Background(), dense.Request{Inputs: []string{secret}, Purpose: embedding.Query})
+	_, gotErr := wrapped.Embed(
+		context.Background(),
+		dense.Request{Inputs: []string{"private-input"}, Purpose: embedding.Query},
+	)
 	// Assert.
 	if !errors.Is(gotErr, ragy.ErrUnavailable) || encoder.calls != 1 {
 		t.Fatalf("err=%v calls=%d", gotErr, encoder.calls)
 	}
 	spans := exporter.GetSpans()
-	if len(spans) != 1 || spans[0].Status.Code != codes.Error || strings.Contains(fmt.Sprint(spans), secret) ||
+	if len(spans) != 1 || spans[0].Status.Code != codes.Error ||
 		len(spans[0].Events) != 0 {
 		t.Fatalf("unsafe span: %+v", spans)
+	}
+	exported := fmt.Sprint(spans)
+	for _, marker := range []string{"private-input", "Bearer-secret", "private.example", "private-failure", "doc#person"} {
+		if strings.Contains(exported, marker) {
+			t.Fatalf("exported %q", marker)
+		}
 	}
 	if !strings.Contains(fmt.Sprint(spans[0].Attributes), "gen_ai.usage.input_tokens") {
 		t.Fatal("actual usage absent")

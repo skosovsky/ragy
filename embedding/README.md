@@ -4,7 +4,8 @@ For OpenAI/Gemini/Cohere, the [SDK contract](../docs/provider-sdk/contract.md)
 and [limitations](../docs/provider-sdk/limitations.md) supersede the legacy HTTP
 transport/envelope/wire-byte promises below. Host injects SDK clients; per-call SDK
 retries are disabled, host owns redirects/transport retries and lifecycle. Gemini
-embedding tokens are Unknown because genai discards usageMetadata. Cohere integer
+embedding adapters report Unknown even when genai v1.85.0 exposes
+`usageMetadata.promptTokenCount` (SDK-L03). Cohere integer
 billing precision is SDK float64-limited. No envelope reparsing/capture fallback.
 The legacy transport policy below still applies to the inventory-exempt Jina
 adapters. Identity, domain validation and core delivery guarantees are unchanged.
@@ -13,8 +14,8 @@ adapters. Identity, domain validation and core delivery guarantees are unchanged
 
 `Space` is the host declaration of model, revision, preprocessing configuration,
 vector-space identity, dimension and metric. Revision/configuration are host
-attestations; absent provider model echo does not attest remote revision. A supplied
-contradictory echo rejects. Optional adapter `Config.Model` asserts equality with
+attestations; absent provider model echo does not attest remote revision. Adapters that verify model echoes
+reject contradictions. Gemini does not verify a model echo (SDK-L03). Optional adapter `Config.Model` asserts equality with
 `Space.Model`; it selects no default model. Query/document compatibility is a host
 contract. No adapter normalizes vectors or silently changes model, dimension or
 purpose. Custom encoders can enforce hard remote token bounds; supplied adapters
@@ -37,13 +38,14 @@ admission. PDF engines discover pages and extract elements before output admissi
 These are response/input/output limits, not peak RSS/CPU or a process sandbox.
 Hosts own process/container resource isolation and enforce cost/token policies.
 
-After a fully decoded successful provider envelope, valid observed usage survives
+For OpenAI and Jina, valid usage observed after successful envelope decoding survives
 rejected cardinality, model or vectors (including vector JSON type/float32 decode): embeddings are empty and error must be
 checked. Missing counters stay unknown with zero values; no estimates, inferred
 billing or price tables. Invalid counters reject protocol and do not become known.
 Unreadable, truncated or malformed JSON never becomes usage evidence. OpenAI uses
-prompt_tokens, Jina total_tokens, Gemini promptTokenCount; billed units remain
-unknown. Cohere observes search_units independently of ranked-result admission.
+prompt_tokens and Jina uses total_tokens. Billed units remain unknown.
+Gemini text and multimodal adapters return `InputTokensKnown=false` on success,
+rejection and cancellation. A zero value here does not mean zero consumption. Cohere observes search_units independently of ranked-result admission.
 Cohere input/prefix retained with error is not reranked success; inspect the error
 and protected delivery before using scores. Prices and billing reconciliation are
 host-owned.

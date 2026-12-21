@@ -1,6 +1,6 @@
 # Gemini text and multimodal embeddings
 
-Official SDK pin: genai v1.73.0. Inject `Config.SDK *genai.Client` configured with BackendGeminiAPI. Dense supports gemini-embedding-001 task types and gemini-embedding-2 text prefixes. Multimodal model2 supports text/inline PNG/JPEG, six images per input, preserving MIME/bytes/order. URL/file/audio/video/PDF and Vertex profiles are unsupported before I/O. One SDK batch operation; no text-only substitution. Usage/echo fields are SDK-limited and remain unknown.
+Official SDK pin: genai v1.85.0. Inject `Config.SDK *genai.Client` configured with BackendGeminiAPI. Dense supports gemini-embedding-001 task types and gemini-embedding-2 text prefixes. Multimodal model2 supports text/inline PNG/JPEG, six images per input, preserving MIME/bytes/order. URL/file/audio/video/PDF and Vertex profiles are unsupported before I/O. One SDK batch operation; no text-only substitution. The SDK exposes UsageMetadata.PromptTokenCount. The adapter still reports Unknown for token usage even when that count is positive. Model identity remains a host responsibility.
 
 MaxInputs/MaxInputBytes are local admission. MaxRequestBytes/MaxResponseBytes now
 bound public SDK representations, not retained network bytes or peak allocation.

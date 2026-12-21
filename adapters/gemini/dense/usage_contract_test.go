@@ -13,7 +13,7 @@ import (
 	"github.com/skosovsky/ragy/embedding"
 )
 
-func TestRejectedPayloadRetainsObservedUsage(t *testing.T) {
+func TestRejectedPayloadLeavesUsageUnknown(t *testing.T) {
 	for _, body := range []string{
 		`{"embeddings":[],"usageMetadata":{"promptTokenCount":7}}`,
 		`{"embeddings":[{"values":[]}],"usageMetadata":{"promptTokenCount":7}}`,

@@ -51,14 +51,17 @@ Caller context/earlier deadline bounds the external process. Input/output bytes 
 per-page elements have explicit limits; error returns contain no partial document
 or source/parser exception text.
 
-Run the actual parser integration, not only deterministic unit tests:
+Run both real-engine profiles from the repository root with the isolated
+interpreter described below.
 
 ```sh
-RAGY_PDF_PYTHON=/path/to/python-with-dependencies go test -race -v ./...
+export RAGY_PDF_PYTHON=/path/to/python-with-dependencies
+make test-integration MODULES=adapters/pdf
+make test-e2e MODULES=adapters/pdf
 ```
 
-Without that variable, real-engine tests explicitly skip. Unit tests still run;
-skipped integration must not be counted as accepted capability. `testdata` contains
+Both profiles fail if the interpreter is missing. The unit profile runs
+separately with `make test MODULES=adapters/pdf`. `testdata` contains
 a deterministic two-page PDF/PNG, its generator and an independent fixture verifier.
 The integration covers text/table/image/rotation, rejected geometry, malformed input,
 limits/deadline and a real parse/chunk/project/BM25/scoped-resolve chain. The source
@@ -79,7 +82,10 @@ citations resolve through an explicitly retained host source. Deleted or denied 
 fails before payload loading even while r2 exists. This test establishes durable
 index/manifest integration; its original layout/blob retention host is in memory.
 
-The executed local profile uses macOS 27.0.1 arm64, Python3.12.14,
+CI installs `pdfplumber==0.11.11` and `pypdf==7.4.2` in a dedicated environment.
+Recompute the transformation fingerprint before indexing with these dependencies.
+
+The historical local profile used macOS 27.0.1 arm64, Python3.12.14,
 pdfplumber0.11.9, pypdf6.10.0, pdfminer.six20251230 and fixture generator
 reportlab4.4.9. These identify the tested interpreter/dependencies; other platforms
 or versions require their own actual profile and are not attested by local tests.

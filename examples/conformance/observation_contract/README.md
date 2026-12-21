@@ -1,6 +1,6 @@
 # External observation contract
 
-This independent `example.com/ragyconsumer` module uses actual in-memory BM25,
+This package in the `github.com/skosovsky/ragy/examples/conformance` module uses actual in-memory BM25,
 public cache, and typed retrieval pipeline with host-owned metadata. Run with
 `GOWORK=off go test -race -count=1 ./observation_contract` from `examples/conformance`.
 
@@ -24,3 +24,10 @@ to the instrumented stage; knownzero is separate from unknown. Cooperative custo
 Is/As/Unwrap methods are outside a sandbox guarantee even though no Error() text
 is read. The tests establish these selected mechanical/profile boundaries, not
 host exporter termination, downstream persistence, remote billing or global order.
+
+`TestHostAttemptAccounting` records each search under a host-generated attempt
+ID for evaluation. The ledger is independent of OTel sampling, session capacity
+and exporter success. The test compares the ledger with backend calls while a
+synchronous in-memory exporter fails after recording. It exercises no external
+collector or evaly service. For embeddings, read the single numeric input count
+from `gen_ai.usage.input_tokens` and check the library saturation flag.

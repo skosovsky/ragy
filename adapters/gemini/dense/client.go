@@ -31,7 +31,7 @@ func New(cfg Config) (*Client, error) {
 func (c *Client) Space() embedding.Space { return c.binding.Space() }
 
 // Embed borrows immutable input payloads during one exchange; successful vectors
-// transfer to caller. Errors suppress vectors and retain independently known usage.
+// transfer to caller. Errors suppress vectors. Usage is always unknown (SDK-L03).
 func (c *Client) Embed(ctx context.Context, request rootdense.Request) (rootdense.Result, error) {
 	if err := ctx.Err(); err != nil {
 		return rootdense.Result{}, err

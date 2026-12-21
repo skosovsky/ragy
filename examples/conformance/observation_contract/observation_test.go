@@ -262,6 +262,12 @@ func TestConcurrentExternalObserverBound(t *testing.T) {
 		t.Fatal("unexpected dispatches")
 	}
 	events := c.snapshot()
+	assertPaired(t, events, s)
+	assertPrivate(t, events)
+}
+
+func assertPaired(t *testing.T, events []observation.Event, s *observation.Session) {
+	t.Helper()
 	starts := map[uint64]bool{}
 	ends := map[uint64]bool{}
 	for _, e := range events {
@@ -285,7 +291,6 @@ func TestConcurrentExternalObserverBound(t *testing.T) {
 			t.Fatal("missing completion")
 		}
 	}
-	assertPrivate(t, events)
 }
 
 func TestActualTerminalClassifications(t *testing.T) {
