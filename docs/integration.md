@@ -48,6 +48,72 @@ A threshold names its ScoreState and ScoreSemantics and is an inclusive minimum 
 
 Artifact mapping coordinates address snippet Content, not generated labels. RenderedSpan identifies its placement in the rendered output. Contributors identify actual input positions; FullDocument and DeliveryUncertain describe delivery, not semantic sufficiency. UntrustedDataBoundary is a presentation marker, not a model injection defense or factual judge. Keep exact mappings/supports and use [source authority](../source/README.md) for admitted retained text. [Ownership](ownership.md) describes borrowed metadata and explicit captures.
 
+### Verify required parts before sending
+
+[One search with XML](../examples/delivery/request_test.go) illustrates the
+difference between admission, packing and delivery. ReadCoverage records branch
+admission. ArtifactPackingComplete can still mean that a constant dedup key kept
+only the first of two different texts. Assessment.Sufficient remains a host
+decision. The collision is synthetic.
+
+1. Use the same authorized read binding and publication for a single search
+   and for `retrieval.CheckDelivery(ctx, read, rs, options)`. Keep the original
+   result before merging pages or selecting chunks. If an upstream stage already
+   lost the input, do not infer success from the remaining page. The host
+   authenticates each retained revision and its bytes. With a pinned
+   publication, every input must carry a source location. The checker verifies
+   all input references, required locations and snippet supports against
+   namespace, source, revision, transformation and access fingerprint in the
+   inventory, even for a mapping lost to deduplication. All original
+   documents are validated before selection. Overlapping exact byte ranges
+   within one source representation must agree. An empty pin admits no inputs. Source references lack a target
+   name, so the backend still enforces target routing. Current reads do not
+   establish a common cross-target snapshot.
+2. Supply `Required map[K][]retrieval.DeliveryPart` with stable comparable keys.
+   Each part names an original document position, a nonempty UTF-8 byte range
+   within Content and a text Locator in that revision. These two ranges can
+   have different starting offsets. The host supplies one part per contiguous
+   interval. Never derive the required list from the survivors.
+3. Optional Select returns distinct original positions in renderer order.
+   For [1, 0], contributor InputIndex 0 means original position 1. The checker
+   snapshots requirements first, performs a single render and uses each
+   contributor's own precision, including when equal text was merged.
+   The host keeps metadata immutable and supplies CloneMeta.
+4. Serialize constructs the actual final UTF-8 request, including the untrusted
+   data boundary, wrappers and any final cuts. It receives a fresh render ID
+   and ordered snippet contents. Encode the ID and snippet ordinals. The host
+   must explicitly preserve needed labels from its formatting policy.
+   A separate Decode reads this exact buffer. Return ordered DeliveryElements
+   whose spans address the decoded projection, never escaped XML offsets.
+   [The XML codec](../examples/delivery/xml.go) checks its own wire form,
+   decodes each element and accounts for the prefix. Omit deleted elements.
+   For arbitrary rewrites or uncertain truncation discard coordinates and set
+   Uncertain. A truthful codec is essential. The render ID detects accidental
+   cross-render reuse and provides no authentication.
+5. The Resource counter measures the complete wire body once more, separately
+   from renderer packing. Only send the immutable report.Body unchanged after
+   checking the same binding again, as in [send](../examples/delivery/request.go).
+   Treat the body, keys and report as private. Any error discards the report.
+   This proves local projection only. Provider receipt and factual sufficiency
+   require separate evidence.
+
+| Part evidence | State |
+|---|---|
+| Filtered out, missing contribution or deleted element | DeliveryMissing |
+| No exact source mapping, supports alone, string-only Snippet, uncertain contribution or rewrite | DeliveryUnknown |
+| Exact authorized interval, complete contribution, matching rendered and decoded bytes | DeliveryConfirmed |
+| Invalid selection, revision conflict, inconsistent span, reordered elements or foreign render | Error |
+
+A group is confirmed only when every part is confirmed. Missing takes priority
+over unknown. The application decides whether to clarify, refuse or send.
+
+The [contexty bridge](../examples/context-bridge/sidecar.go) verifies its own
+durable extension and decoded public message with one contributor per snippet.
+Both paths use `source.ByteSpan.Matches` for exact decoded bytes. The bridge
+shifts spans for wrappers and invalidates them on rewriting or truncation.
+Its scope, epoch and input checks belong to its distinct wire contract.
+No additional search or stored-data migration is required.
+
 ### Execution envelope delivery
 
 Retain the `RetrievalResult` returned by an execution pipeline until the final

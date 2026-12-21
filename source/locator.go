@@ -29,6 +29,12 @@ type ByteSpan struct {
 	End   int `json:"end"`
 }
 
+// Matches checks an exact nonempty UTF-8 interval in decoded text.
+// It establishes byte equality only, not source identity or authorization.
+func (s ByteSpan) Matches(text, content string) bool {
+	return s.ValidateText(text) == nil && text[s.Start:s.End] == content
+}
+
 // ValidateText verifies bounds and code point boundaries against retained text.
 func (s ByteSpan) ValidateText(text string) error {
 	if !utf8.ValidString(text) {

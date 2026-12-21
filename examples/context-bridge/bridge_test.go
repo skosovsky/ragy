@@ -839,3 +839,39 @@ func TestAuthorityRevokedAfterRecallBeforePublication(t *testing.T) {
 		t.Fatalf("err=%v writes=%d", err, len(f.sink.data))
 	}
 }
+
+func TestDeliveryOnFinalContextBytes(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.b.Options.Prefix = "До <&>\n"
+	// Act.
+	out, err := f.b.Run(t.Context())
+	check(t, err)
+	raw := f.sink.data[out.Message.ID]
+	received, err := bridge.Decode[uncertainty](t.Context(), raw, bridge.Registry[uncertainty]("host.uncertainty/1"))
+	check(t, err)
+	var public struct {
+		Role contexty.Role `json:"role"`
+		Text string        `json:"text"`
+	}
+	check(t, json.Unmarshal(received.Public, &public))
+	// Assert.
+	if string(raw) != string(out.Durable) || string(received.Public) != string(out.Public) ||
+		public.Role != out.Message.Role ||
+		public.Text != out.Evidence.Text ||
+		!strings.HasPrefix(public.Text, f.b.Options.Prefix) ||
+		len(received.Evidence.Snippets) == 0 {
+		t.Fatal("wire projection drift")
+	}
+	for _, s := range received.Evidence.Snippets {
+		if s.Span == nil || !s.Span.Matches(public.Text, s.Content) || len(s.Contributors) != 1 ||
+			!s.Contributors[0].FullDocument ||
+			s.Contributors[0].DeliveryUncertain {
+			t.Fatal("missing contribution")
+		}
+		index := s.Contributors[0].InputIndex
+		if received.Evidence.Inputs[index].Reference.RecordID != s.DocumentID {
+			t.Fatal("wrong input")
+		}
+	}
+}

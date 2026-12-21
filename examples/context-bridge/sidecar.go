@@ -511,8 +511,7 @@ func validateSnippet[U any](s Sidecar[U], snippet Snippet, seen map[string]bool)
 		return memy.ErrSchema
 	}
 	if snippet.Span != nil {
-		if s.Precision != preservedPrecision || snippet.Span.ValidateText(s.Text) != nil ||
-			s.Text[snippet.Span.Start:snippet.Span.End] != snippet.Content {
+		if s.Precision != preservedPrecision || !snippet.Span.Matches(s.Text, snippet.Content) {
 			return memy.ErrSchema
 		}
 	} else if s.Precision != unavailablePrecision {
