@@ -32,6 +32,14 @@ func TestLiveGeminiMultimodal(t *testing.T) {
 			Inputs:  []root.Input{{Parts: []root.Part{{Kind: root.PartBytes, MIME: "image/png", Bytes: image}}}},
 		},
 	)
+	usage := result.Usage
+	t.Logf(
+		"RAGY_USAGE tokens=%d known=%t units=%d known=%t",
+		usage.InputTokens,
+		usage.InputTokensKnown,
+		usage.BilledUnits,
+		usage.BilledUnitsKnown,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}

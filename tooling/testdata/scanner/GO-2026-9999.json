@@ -1,0 +1,1 @@
+{"id":"GO-2026-9999","modified":"2026-01-01T00:00:00Z","database_specific":{"url":"https://example.invalid/marker"},"summary":"Synthetic fixture","affected":[{"package":{"ecosystem":"Go","name":"example.invalid/dep"},"ranges":[{"type":"SEMVER","events":[{"introduced":"0"}]}],"ecosystem_specific":{"imports":[{"path":"example.invalid/dep","symbols":["Marker"]}]}}]}

@@ -29,7 +29,7 @@ printf '%s\n' '{"model":"contract-model","tokenizer_identity":"scripted-counter-
 	}
 	return modelcounter.Counter{Program: path, Model: "contract-model", Identity: "scripted-counter-only"}
 }
-func TestLiveCapturePreflightRequiresCredentialsBeforeArtifactCreation(t *testing.T) {
+func TestLocalCapturePreflightRequiresCredentialsBeforeArtifactCreation(t *testing.T) {
 	// Arrange.
 	t.Setenv("OPENAI_API_KEY", "")
 	output := filepath.Join(t.TempDir(), "capture.json")
@@ -43,7 +43,7 @@ func TestLiveCapturePreflightRequiresCredentialsBeforeArtifactCreation(t *testin
 		t.Fatal(statErr)
 	}
 }
-func TestLiveCapturePreflightRejectsUnqualifiedHostConfiguration(t *testing.T) {
+func TestLocalCapturePreflightRejectsUnqualifiedHostConfiguration(t *testing.T) {
 	// Arrange: non-network tests validate inputs before any temporary publication.
 	t.Setenv("OPENAI_API_KEY", "fixture-key")
 	for _, scenario := range []string{"model", "tokenizer-id", "relative", "missing", "not-executable"} {

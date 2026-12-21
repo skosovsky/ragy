@@ -1,8 +1,12 @@
 # Repository verification
 
-Make invokes standard Go commands and golangci-lint directly. Modules are discovered
+Make uses Go, golangci-lint and Python 3.10+ for discovery and reporting. Modules are discovered
 from go.mod files, excluding hidden directories and vendor. All commands use
-GOWORK=off. There is no aggregate check target or tool version validation target.
+GOWORK=off. Set RELEASE_GATE=1 to reject skipped checks during acceptance. The two
+TestActualPhysicalCrashChild entries in dense/persistent and tensor/persistent
+are subprocess helpers. Their ordinary invocation reports a skip. Require the
+corresponding TestActualPersistentPhysicalPhaseCrashRecovery parent to pass
+and record the two skips separately. They never count as passed tests.
 
 | Command | Scope |
 |---|---|
@@ -10,7 +14,8 @@ GOWORK=off. There is no aggregate check target or tool version validation target
 | `make test` | Fresh ordinary race tests across all modules. |
 | `make test-integration` | Files with integration build tag; execute TestIntegration… functions only. |
 | `make test-e2e` | Files with e2e build tag; execute TestE2E… functions only. |
-| `make test-live` | Files with live build tag; execute TestLive… functions only, including paid calls. |
+| `make test-live` | Optional [single-provider probe](LIVE.md) with explicit selection and permission. |
+| `make vuln` | Verify govulncheck v1.8.0 and database timestamp, then scan each module. |
 | `make lint` | Formatting diff and lint without rewriting files. |
 | `make fix` | Go fix, formatting and lint fixes; modifies files. |
 | `make fuzz` | Every discovered fuzz function separately, 30 seconds per function. |
@@ -26,8 +31,16 @@ GOWORK=off go test -race -tags=e2e -run '^TestE2E' ./...
 ```
 
 Recipes use tools from PATH and explicitly propagate command failures.
-Tool versions are pinned in CI, not enforced by Make. CI and source release gates
-run lint, fresh unit tests, integration and e2e sequentially.
+Install the pinned scanner with the same Go toolchain used for the build
+(`go install golang.org/x/vuln/cmd/govulncheck@v1.8.0`). The unit suite uses it
+with a local synthetic database, a marker call and a clean control.
+CI runs lint, fresh unit tests, integration and e2e sequentially. Release
+acceptance also requires the [full matrix](release/runbook.md). Keep stdout
+and stderr outside the checkout. The test profiles report unselected names,
+Go JSON events including skip messages, and per-module exit status. Coverage
+profiles are temporary. A group with no matching tests provides no evidence
+of execution. The three graph comparison TestLocalCapture preflight tests run in the ordinary suite.
+Optional provider calls are excluded from all required checks.
 
 ## Project content
 
@@ -54,3 +67,11 @@ the required geometry/layout and cancellation contracts.
 
 Performance measurements, fuzz campaigns and paid provider calls remain separate.
 Historical reports retain the commands used when their results were recorded.
+
+Discovery checks the complete multiset of runnable declarations in active
+Go test files against `go test -list` for each build context, before filtering.
+A TestMain that exits before listing its tests fails verification even when Go
+returns zero. Methods, helpers and examples without output are excluded.
+
+Any failed test, subtest, benchmark or package reported by the JSON stream
+fails the profile, including when TestMain returns a successful exit code.

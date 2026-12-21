@@ -55,7 +55,7 @@ func TestPreparationUnknownAndExceededAccountingCannotCertifyBudget(t *testing.T
 		})
 	}
 }
-func TestLiveCaptureRequiresObservedPreparationTransport(t *testing.T) {
+func TestLocalCaptureRequiresObservedPreparationTransport(t *testing.T) {
 	// Arrange: changing a metadata label cannot convert a contract fixture to live evidence.
 	raw := fixtureCapture(t)
 	raw.ExecutionKind = liveExecution

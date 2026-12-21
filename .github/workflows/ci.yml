@@ -9,6 +9,7 @@ permissions:
   contents: read
 env:
   GOWORK: 'off'
+  RELEASE_GATE: '1'
   CGO_ENABLED: '1'
   GO_VERSION: '1.27.2'
   LINT_VERSION: '2.14.0'
@@ -32,6 +33,8 @@ jobs:
             printf '\n[download] %s\n' "$module"
             (cd "$module" && go mod download all) || exit "$?"
           done
+      - name: Install scanner for the offline fixture
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
       - name: Install pinned linter
         shell: bash
         run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v${{ env.LINT_VERSION }}

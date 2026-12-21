@@ -22,6 +22,14 @@ func TestLiveProviderSmoke(t *testing.T) {
 	}
 	// Act.
 	out, err := client.RerankWithUsage(context.Background(), retrieval.UnrestrictedRead(), "alpha", fixtureDocs())
+	usage := out.Usage
+	t.Logf(
+		"RAGY_USAGE tokens=%d known=%t units=%d known=%t",
+		usage.InputTokens,
+		usage.InputTokensKnown,
+		usage.BilledUnits,
+		usage.BilledUnitsKnown,
+	)
 	// Assert.
 	if err != nil || out.Documents.Len() != 2 {
 		t.Fatalf("live rerank failed: %v", err)

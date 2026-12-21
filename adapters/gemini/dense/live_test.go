@@ -21,6 +21,14 @@ func TestLiveGemini(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, err := client.Embed(t.Context(), root.Request{Inputs: []string{"test retrieval"}, Purpose: embedding.Query})
+	usage := result.Usage
+	t.Logf(
+		"RAGY_USAGE tokens=%d known=%t units=%d known=%t",
+		usage.InputTokens,
+		usage.InputTokensKnown,
+		usage.BilledUnits,
+		usage.BilledUnitsKnown,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
