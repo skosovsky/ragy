@@ -222,3 +222,31 @@ func TestIntegerWireMembershipRetainsExactValues(t *testing.T) {
 		}
 	}
 }
+
+func TestDecimalPointIDs(t *testing.T) {
+	// Arrange. The host maps native uint64 IDs to decimal strings at the port.
+	store, port := integerWireStore(t, "9007199254740993")
+	ids := []string{"9007199254740992", "9007199254740993", "18446744073709551615"}
+	first := port.searchPoints[0]
+	port.searchPoints = nil
+	for _, id := range ids {
+		first.ID = id
+		port.searchPoints = append(port.searchPoints, first)
+	}
+	// Act.
+	result, err := retrieveStore(
+		t.Context(),
+		store,
+		"",
+		retrieval.RetrieveOptions{Vector: []float32{1}, Space: fixtureSpace(), TopK: 3, FetchLimit: 5},
+	)
+	// Assert.
+	if err != nil || result.Len() != len(ids) || port.searchLimit != 5 {
+		t.Fatalf("limit=%d err=%v", port.searchLimit, err)
+	}
+	for idx, doc := range result.Documents() {
+		if doc.ID != ids[idx] || doc.Meta.Tenant != 9007199254740993 {
+			t.Fatalf("lost ID at %d", idx)
+		}
+	}
+}

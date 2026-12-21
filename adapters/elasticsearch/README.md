@@ -17,3 +17,14 @@ null/wrong-kind values are rejected rather than treated as omission. Local DSL a
 callback tests certify this bridge contract, not every host driver's server-side
 predicate enforcement. Hosts separately certify tenant pairs, omission predicates,
 exact integer identities above 2^53 and unsupported publication profiles.
+
+## Elasticsearch 9.5.8 host contract
+
+Local Client fixtures exercise the search body and lexical parity with BM25.
+No server or native SDK was run. Send the body unchanged to the selected
+index, preserving mandatory bool filters, size and the configured field
+mapping. Undeclared predicates must fail before I/O. Normalize stored metadata
+against the declared schema before decoding. Host owns mappings, transport,
+deadlines and index provisioning. Never broaden a filter on underfill. Measure
+eligible rows, recall and p95 before adding an application retry.
+See the [storage matrix](../pgvector/README.md#storage-profiles-and-index-admission).

@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const postgresTestImage = "pgvector/pgvector@sha256:ac08538c6f8b9904c33c8224c5e5706dbe760aca29db1d096972b4052c22a75d"
+const postgresTestImage = "pgvector/pgvector@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d"
 
 func postgresCommand(ctx context.Context, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -27,25 +27,28 @@ func newPostgresDB(t *testing.T) *psqlDB {
 		t.Fatalf("integration_pg requires a running Docker daemon: %v\n%s", err, out)
 	}
 	name := "ragy-pg-" + strings.ToLower(rand.Text())
-	started := false
-	// Cleanup has its own context: t.Context is cancelled before t.Cleanup runs.
-	// Register before run so a lost start response still cleans up our unique name.
-	t.Cleanup(func() {
-		out, err := postgresCommand(context.Background(), "rm", "-fv", name)
-		if err != nil {
-			if started {
-				t.Errorf("PostgreSQL cleanup: %v\n%s", err, out)
-			} else {
-				t.Logf("PostgreSQL start cleanup: %v\n%s", err, out)
-			}
-		}
-	})
-	out, err := postgresCommand(t.Context(), "run", "-d", "--name", name, "--label", "ragy.test=postgres",
+	owner := strings.ToLower(rand.Text())
+	// Resolve the immutable container ID by a fresh owner label even when
+	// Docker creates the container but loses the response.
+	t.Cleanup(func() { removePostgres(t, owner) })
+	out, err := postgresCommand(t.Context(), "run", "-d", "--network", "none", "--name", name,
+		"--label", "ragy.test=postgres", "--label", "ragy.owner="+owner,
 		"-e", "POSTGRES_PASSWORD=ragy-test", "-e", "POSTGRES_DB=ragy", postgresTestImage)
 	if err != nil {
 		t.Fatalf("start PostgreSQL: %v\n%s", err, out)
 	}
-	started = true
+	identity, err := postgresCommand(
+		t.Context(),
+		"inspect",
+		"--format",
+		`{{.Id}} {{.HostConfig.NetworkMode}} {{index .Config.Labels "ragy.owner"}}`,
+		name,
+	)
+	fields := strings.Fields(string(identity))
+	if err != nil || len(fields) != 3 || fields[1] != "none" || fields[2] != owner {
+		t.Fatalf("container ownership or network mismatch: %v", err)
+	}
+	name = fields[0]
 	ready, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	ticker := time.NewTicker(time.Second)
@@ -82,5 +85,32 @@ func newPostgresDB(t *testing.T) *psqlDB {
 	if _, err := db.command(t.Context(), "CREATE EXTENSION IF NOT EXISTS vector;"); err != nil {
 		t.Fatal(err)
 	}
+	versions, err := db.command(
+		t.Context(),
+		"SELECT current_setting('server_version_num'),extversion FROM pg_extension WHERE extname='vector';",
+	)
+	if err != nil || len(versions) != 1 || len(versions[0]) != 2 || versions[0][0] != "180007" ||
+		versions[0][1] != "1.0.0" {
+		t.Fatalf("unexpected server or extension: %v %v", versions, err)
+	}
 	return db
+}
+
+func removePostgres(t *testing.T, owner string) {
+	t.Helper()
+	ctx := context.Background()
+	found, err := postgresCommand(ctx, "ps", "-aq", "--no-trunc", "--filter", "label=ragy.owner="+owner)
+	if err != nil {
+		t.Errorf("lookup PostgreSQL fixture: %v", err)
+		return
+	}
+	for _, id := range strings.Fields(string(found)) {
+		if len(id) != 64 || strings.Trim(id, "0123456789abcdef") != "" {
+			t.Errorf("invalid container ID")
+			continue
+		}
+		if out, err := postgresCommand(ctx, "rm", "-fv", id); err != nil {
+			t.Errorf("PostgreSQL cleanup: %v %s", err, out)
+		}
+	}
 }

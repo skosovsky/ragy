@@ -85,3 +85,72 @@ Bindings and mandatory tenant predicates on adjacent int64 identities above2^53.
 It checks both tenants, omitted metadata, a conflicting optional predicate, and
 unsupported pinned publication rejection before DB invocation. This certifies the
 explicit local bridge/server test profile, not arbitrary host authority policies.
+
+## Storage profiles and index admission
+
+| Target | Verification boundary | Host duties |
+|---|---|---|
+| PostgreSQL 18.7 with pgvector 1.0.0 | Disposable Docker servers without network access, synthetic cosine search and filter parity | Transport, DDL, extension upgrade, backups, plan and recall checks |
+| Qdrant 1.20 and Go Query 1.20.5 | Local Client fixtures only | Collection, payload indexes, filters and points/query |
+| Elasticsearch 9.5.8 | Local Client fixtures only | Mappings, index, query transport and required predicates |
+| Neo4j 2026.11 | Local Runner fixtures only | Cypher, constraints, transaction and traversal limits |
+
+Do not target PostgreSQL 13 or 14 with pgvector 1.0. Before replacing the
+server or extension, restore a backup into an isolated target, rebuild indexes,
+compare row counts, values and plans, and prove the original backup restores
+on a separate old-version server. Retain a write fence or reconcile later writes
+before any rollback. A backup alone cannot recover writes made after it.
+
+Cosine HNSW on vector supports up to 2000 dimensions. Check before DDL.
+A vector(3072) column still supports exact search. Never truncate vectors.
+A halfvec expression index needs a matching cast in the query and separate
+precision and recall measurements. Changing dimension requires a new space.
+
+Use EXPLAIN with identical tenant predicates and score threshold on the same
+snapshot. Measure eligible rows, returned K, recall against exact top-K and p95.
+The adapter never retries. Only consider one host-side exact retry if more rows
+are known to qualify and the request has budget. An exhausted population below
+K is a complete answer. Never drop a required predicate to fill a page.
+
+The disposable upgrade rehearsal used PostgreSQL 17.11 with pgvector 0.8.7
+as the source and rollback target. On 18.7 with 1.0.0 we observed
+`hnsw.iterative_scan=strict_order` (previously off). Iteration can visit more
+candidates after filtering, subject to scan and memory limits. It does not
+guarantee K results. The default `ivfflat.probes` changed from 1 to -1
+(automatic). Record the active setting and plan before comparing runs.
+Re-evaluate explicitly tuned values with the production distribution.
+Call `pgvector.ValidateHNSW(space)` before provisioning a cosine vector index.
+It validates the declared space only. Exact search does not use this check.
+
+## Filtered search experiment
+
+Run `TestIntegrationFilteredPlans` to execute [the SQL fixture](testdata/filtered_plans.sql)
+in one repeatable-read transaction. The host [retry example](retry_test.go) needs
+an independently known eligible count for that snapshot and a measured benefit.
+It uses the same context and refuses a retry without a deadline or sufficient
+time for the estimated p95. Neither the adapter nor the core changes the plan.
+
+On a local 18.7/1.0.0 server, 20 queries per group searched 2000 synthetic
+3-D vectors with cosine ≥ 0.5, tenant 1, K=10. We forced exact sequential
+scans or HNSW scans (ef_search 16, iteration explicitly off to produce
+underfill). Timings in ms are server-side p95, excluding fixture setup,
+transport and offline ground-truth counts. The combined column measures
+ANN plus the single exact retry where admitted.
+
+| Bucket bound | Eligible | ANN returned | Recall@10 before → after | Retries | Exact | ANN | Combined |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| < 1 | 2–5 | 0 | 0 → 0 | 0 | 0.215 | 0.124 | 0.124 |
+| < 10 | 31–39 | 0–1 | 0.08 → 1 | 20 | 0.742 | 0.241 | 0.458 |
+| < 101 | 344–348 | 7–9 | 0.805 → 1 | 20 | 0.398 | 0.181 | 0.504 |
+
+**Exact retry decision.** Yes for the two larger experimental populations
+under the preselected 100 ms combined p95 budget. No for fewer than K eligible
+rows. The smallest group missed eligible rows. Use exact search from the
+start when completeness matters there. Recall divides overlap by min(K,
+eligible). Runtime and recall depend on data, index construction and hardware.
+
+**Halfvec decision.** Experimental only. A matching cosine expression index
+on `(v::halfvec(3072)) halfvec_cosine_ops` produced an index scan with
+`ORDER BY v::halfvec(3072) <=> $1::halfvec(3072)`. Recall@10 was 1 on
+20 queries over 80 synthetic full-width vectors. No workload-specific recall
+target has been agreed. The regular adapter still queries full precision.

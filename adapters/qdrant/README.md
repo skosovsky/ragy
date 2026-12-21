@@ -17,3 +17,30 @@ counts fail protocol; unknown/asynchronous counts must be observed by the host o
 rejected (ErrUnsupported for an unavailable exact-count profile), never replaced
 with submitted ID length or guessed zero. This exact-only profile does not claim
 that an async acknowledgment identifies an affected count.
+
+## Host mapping for Qdrant 1.20
+
+Local Client fixtures exercise the port without a running Qdrant cluster.
+Map Search to [Go Query 1.20.5](https://github.com/qdrant/go-client/blob/v1.20.5/qdrant/points.go)
+or POST `/collections/{collection}/points/query`. Supply the collection,
+dense query, complete translated Condition as filter, backend fetch limit as
+limit, and request payload. Preserve required tenant clauses under must, group
+nesting and integer values. Reject an untranslatable condition before dispatch.
+Map the returned points in order. Keep UUIDs as strings and format uint64 IDs
+directly in decimal without a float64 intermediary. Preserve the sign of Dot
+scores. An operation acknowledgement alone cannot prove a deletion count.
+Server-side BM25 is outside this dense profile.
+
+Python equivalent for a host that already owns a client and translated filter:
+
+```python
+points = client.query_points(
+    collection_name=collection, query=vector, query_filter=required_filter,
+    limit=fetch_limit, with_payload=True,
+).points
+hits = [(str(p.id), p.score, p.payload) for p in points]
+```
+
+Host owns DDL, transport and cancellation. Do not retry an underfilled page
+without measuring the eligible population, recall and latency under identical
+filters. See the [storage matrix](../pgvector/README.md#storage-profiles-and-index-admission).

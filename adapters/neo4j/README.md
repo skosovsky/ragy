@@ -16,3 +16,12 @@ validated prefix on projection failure. Graph labels, edge endpoints and full
 snapshot schema metadata are outside that projection. Traverse and Upsert validate
 and normalize the complete graph snapshot. Local Runner tests do not certify a
 native Cypher/driver implementation or remote tenant enforcement.
+
+## Neo4j 2026.11 host contract
+
+Local Runner fixtures cover mapping, snapshot validation and final delivery.
+No server or native driver was run. The host provisions constraints and
+indexes, owns transport and cancellation, and enforces graph filters before
+limiting traversal. A short result never authorizes dropping filters or
+retrying automatically. Measure eligible rows, recall and p95 first.
+See the [storage matrix](../pgvector/README.md#storage-profiles-and-index-admission).

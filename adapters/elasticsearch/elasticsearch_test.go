@@ -8,6 +8,9 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/skosovsky/ragy/access"
 
 	ragy "github.com/skosovsky/ragy"
 	"github.com/skosovsky/ragy/contracttest"
@@ -69,6 +72,7 @@ func schemaWithContentAndTenant(t *testing.T) filter.Schema {
 }
 
 func TestRetrieveProjectsCanonicalDocumentShape(t *testing.T) {
+	// Arrange.
 	client := &fakeClient{
 		hits: []Hit{{
 			ID:    "doc-1",
@@ -103,10 +107,38 @@ func TestRetrieveProjectsCanonicalDocumentShape(t *testing.T) {
 		t.Fatalf("Build(): %v", err)
 	}
 
-	out, err := retrieveStore(context.Background(), store, "hello", retrieval.RetrieveOptions{
-		TopK:    10,
-		Filters: cond,
-	})
+	now := time.Unix(1000, 0)
+	read, err := access.Scoped(
+		access.ScopedConfig{
+			Schema:      schema,
+			Mandatory:   cond,
+			Publication: access.CurrentPublication(),
+			Snapshot: access.Snapshot{
+				Identity:    "test-host-decision",
+				PolicyEpoch: 1,
+				IssuedAt:    now,
+				ExpiresAt:   now.Add(time.Hour),
+			},
+			Now:       func() time.Time { return now },
+			Authority: access.AuthorityFunc(func(ctx context.Context, _ access.Snapshot) error { return ctx.Err() }),
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Act.
+	out, err := store.Retrieve(
+		t.Context(),
+		retrieval.Query[struct{}]{
+			Read:    read,
+			Text:    "hello",
+			Options: retrieval.RetrieveOptions{TopK: 10, FetchLimit: 30},
+		},
+	)
+	// Assert.
+	if client.body["size"] != 30 {
+		t.Fatal(client.body)
+	}
 	if err != nil {
 		t.Fatalf("Retrieve(): %v", err)
 	}
