@@ -15,6 +15,7 @@ import (
 
 	bridge "github.com/skosovsky/ragy/examples/context-bridge"
 
+	ragycontext "github.com/skosovsky/ragy/integration/contexty"
 	"github.com/skosovsky/ragy/retrieval"
 	"github.com/skosovsky/ragy/source"
 )
@@ -230,23 +231,26 @@ func newMapper(
 		},
 		Options: bridge.Options[metadata]{
 			UncertaintyType: uncertaintyType,
-			MessageID:       "context-message",
-			Role:            contexty.RoleUser,
-			Prefix:          "<data>\n",
-			Suffix:          "\n</data>",
+			ExpectedScale:   "native",
+			Message: ragycontext.Options{
+				MessageID: "context-message",
+				Role:      contexty.RoleUser,
+				Prefix:    "<data>\n",
+				Suffix:    "\n</data>",
+				Limits: ragycontext.Limits{
+					Bytes:     textLimit,
+					Runes:     textLimit,
+					JSONBytes: jsonLimit,
+					Tokens:    textLimit,
+					Tokenizer: measurementProfile,
+					MeasureTokens: func(ctx context.Context, text string) (int64, error) {
+						return int64(utf8.RuneCountInString(text)), ctx.Err()
+					},
+				},
+			},
 			Render: retrieval.ArtifactRenderOptions[metadata]{
 				Resource:  retrieval.RuneResource(renderLimit),
 				CloneMeta: func(m metadata) (metadata, error) { return m, nil },
-			},
-			Limits: bridge.Limits{
-				Bytes:     textLimit,
-				Runes:     textLimit,
-				JSONBytes: jsonLimit,
-				Tokens:    textLimit,
-				Tokenizer: measurementProfile,
-				MeasureTokens: func(ctx context.Context, text string) (int64, error) {
-					return int64(utf8.RuneCountInString(text)), ctx.Err()
-				},
 			},
 		},
 		Publish: sink.Publish,

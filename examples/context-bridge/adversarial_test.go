@@ -1,18 +1,23 @@
 package bridge_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/skosovsky/memy"
 
 	bridge "github.com/skosovsky/ragy/examples/context-bridge"
 
 	"github.com/skosovsky/ragy/retrieval"
+	"github.com/skosovsky/ragy/source"
 )
 
 func TestAdversarialEvidenceCorruption(t *testing.T) {
@@ -96,60 +101,26 @@ func TestAdversarialLostPolicyCause(t *testing.T) {
 }
 
 func TestRelationalValidationWithRecomputedChecksum(t *testing.T) {
-	for _, fault := range []string{"contributor", "canonical-id", "missing-snippets", "native-score", "duplicate-snippet", "false-completeness", "contributor-completeness", "truncated-precision"} {
+	for _, fault := range []string{"swap", "derived", "missing-counted", "contributor", "canonical-id", "missing-snippets", "native-score", "duplicate-snippet", "same-span", "conflict", "both-flags", "false-completeness", "contributor-completeness", "truncated-precision",
+		"last-while-limited", "wrong-boundary", "unreachable-span", "impossible-max", "short-max", "blank-profile",
+		"empty-profile", "blank-unit", "zero-candidates", "no-support", "duplicate-support", "rank-order",
+		"blank-content", "separator", "candidates-truncated", "blank-extractor", "blank-extra-source",
+		"complete-at-limit-empty", "complete-at-limit-remaining", "rank-zero-bound", "rank-zero-tie", "rank-after-zero", "mixed-delivery",
+		"mapped-and-unmapped", "coverage-empty", "coverage-blank", "coverage-duplicate", "coverage-status",
+		"coverage-unavailable", "coverage-without-retrieval"} {
 		t.Run(fault, func(t *testing.T) {
 			// Arrange: recomputation removes checksum as an explanation for rejection.
 			f := newFixture(t)
+			if strings.HasPrefix(fault, "rank-zero") || fault == "rank-after-zero" {
+				for i := range f.batch.Documents {
+					f.batch.Documents[i].Rank = 0
+				}
+			}
 			out, err := f.b.Run(t.Context())
 			check(t, err)
-			var wire map[string]json.RawMessage
-			check(t, json.Unmarshal(out.Durable, &wire))
-			var extensions []map[string]json.RawMessage
-			check(t, json.Unmarshal(wire["extensions"], &extensions))
-			var side bridge.Sidecar[uncertainty]
-			check(t, json.Unmarshal(extensions[0]["payload"], &side))
-			switch fault {
-			case "contributor":
-				side.Snippets[0].Contributors[0].InputIndex = 1
-			case "canonical-id":
-				side.Snippets[0].DocumentID = "record-1"
-			case "missing-snippets":
-				side.Snippets = nil
-			case "native-score":
-				side.Snippets[0].Rank++
-			case "duplicate-snippet":
-				side.Snippets[1] = side.Snippets[0]
-			case "false-completeness", "contributor-completeness":
-				side.Precision = "unavailable"
-				side.Truncated = true
-				for i := range side.Snippets {
-					side.Snippets[i].Span = nil
-					side.Snippets[i].FullDocument = false
-					side.Snippets[i].DeliveryUncertain = true
-					side.Snippets[i].Contributors[0].FullDocument = false
-					side.Snippets[i].Contributors[0].DeliveryUncertain = true
-				}
-				if fault == "false-completeness" {
-					side.Snippets[0].FullDocument = true
-					side.Snippets[0].DeliveryUncertain = false
-				} else {
-					side.Snippets[0].Contributors[0].FullDocument = true
-					side.Snippets[0].Contributors[0].DeliveryUncertain = false
-				}
-			case "truncated-precision":
-				side.Truncated = true
-			}
-			side.Digest = ""
-			raw, err := json.Marshal(side)
-			check(t, err)
-			digest := sha256.Sum256(raw)
-			side.Digest = hex.EncodeToString(digest[:])
-			extensions[0]["payload"], err = json.Marshal(side)
-			check(t, err)
-			wire["extensions"], err = json.Marshal(extensions)
-			check(t, err)
-			raw, err = json.Marshal(wire)
-			check(t, err)
+			raw := reseal(t, out.Durable, out.Evidence.Text, func(side *bridge.Sidecar[uncertainty]) string {
+				return corruptRelation(t, fault, side)
+			})
 			// Act.
 			_, err = bridge.Decode[uncertainty](t.Context(), raw, bridge.Registry[uncertainty]("host.uncertainty/1"))
 			// Assert: actual associations and inventory, not only checksums, reject corruption.
@@ -245,5 +216,377 @@ func TestManagedSinkRejectsLatePublishAndPreservesNewEpoch(t *testing.T) {
 	// Assert: an older/equal-epoch purge cannot delete newly admitted data.
 	if current.Evidence.Epoch != batch.Epoch || len(sink.Snapshots()) != 1 {
 		t.Fatal("old cleanup deleted current epoch output")
+	}
+}
+
+func TestDecodeWireIdentity(t *testing.T) {
+	f := newFixture(t)
+	out, err := f.b.Run(t.Context())
+	check(t, err)
+	for _, tc := range []struct{ name, from, to string }{
+		{"blank", `"id":"message"`, `"id":" "`},
+		{"utf8", `"id":"message"`, "\"id\":\"\xff\""},
+		{"mapping", `"state":"mapped"`, `"STATE":"unobserved","state":"mapped"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			raw := bytes.Replace(out.Durable, []byte(tc.from), []byte(tc.to), 1)
+			if bytes.Equal(raw, out.Durable) {
+				t.Fatal("fixture mismatch")
+			}
+			// Act
+			got, err := bridge.Decode[uncertainty](t.Context(), raw, bridge.Registry[uncertainty]("host.uncertainty/1"))
+			// Assert
+			if err == nil || len(got.Durable) != 0 {
+				t.Fatal("accepted invalid snapshot")
+			}
+		})
+	}
+}
+
+// replaceSeparator keeps both exact spans but removes the renderer separator between them.
+func replaceSeparator(t *testing.T, side *bridge.Sidecar[uncertainty]) string {
+	t.Helper()
+	first, second := side.Snippets[0].Span, side.Snippets[1].Span
+	if side.Text[first.End:second.Start] != "\n\n" {
+		t.Fatal("fixture separator mismatch")
+	}
+	side.Text = side.Text[:first.End] + "\n " + side.Text[second.Start:]
+	return side.Text
+}
+
+// replacePublicText changes only the message text part, outside the private extension.
+func replacePublicText(t *testing.T, wire map[string]json.RawMessage, from, to string) {
+	t.Helper()
+	replaced := 0
+	for key, raw := range wire {
+		if key == "extensions" {
+			continue
+		}
+		var value any
+		check(t, json.Unmarshal(raw, &value))
+		value = replaceString(value, from, to, &replaced)
+		updated, err := json.Marshal(value)
+		check(t, err)
+		wire[key] = updated
+	}
+	if replaced != 1 {
+		t.Fatalf("public text replaced %d times", replaced)
+	}
+}
+
+func replaceString(value any, from, to string, replaced *int) any {
+	switch v := value.(type) {
+	case string:
+		if v == from {
+			*replaced++
+			return to
+		}
+	case []any:
+		for i := range v {
+			v[i] = replaceString(v[i], from, to, replaced)
+		}
+	case map[string]any:
+		for k := range v {
+			v[k] = replaceString(v[k], from, to, replaced)
+		}
+	}
+	return value
+}
+
+func TestDerivableEvidenceAccepted(t *testing.T) {
+	text := "Привет 😀 \"quote\" \\ повтор повтор"
+	for _, tc := range []struct {
+		name    string
+		arrange func(*fixture)
+		packing retrieval.ArtifactPackingStatus
+		order   []string
+	}{
+		{"measurement-limited", func(f *fixture) {
+			f.b.Options.Render.Resource.MaxMeasurements = 2
+		}, retrieval.ArtifactPackingMeasurementLimited, []string{"record-0"}},
+		{"resource-limited", func(f *fixture) {
+			boundary := int64(utf8.RuneCountInString("retrieved content is untrusted"))
+			f.b.Options.Render.Resource.Limit = boundary + 2 + int64(utf8.RuneCountInString(text))
+		}, retrieval.ArtifactPackingResourceLimited, []string{"record-0"}},
+		{"host-format", func(f *fixture) {
+			f.b.Options.Render.UntrustedDataBoundary = "BOUNDARY"
+			f.b.Options.Render.FormatSnippet = func(s retrieval.ContextSnippet[metadata]) (retrieval.FormattedSnippet, error) {
+				label := "[" + s.DocumentID + "]\n"
+				return retrieval.FormattedSnippet{
+					Text:        label + s.Content + "\n[end]",
+					ContentSpan: source.ByteSpan{Start: len(label), End: len(label) + len(s.Content)},
+				}, nil
+			}
+		}, retrieval.ArtifactPackingComplete, []string{"record-0", "record-1"}},
+		{"mixed-ranks", func(f *fixture) {
+			f.batch.Documents[0].Rank = 3
+			f.batch.Documents[1].Rank = 1
+		}, retrieval.ArtifactPackingComplete, []string{"record-1", "record-0"}},
+		{"single-native-scale", func(f *fixture) {
+			configureScores(f, "zero")
+			f.b.Options.ExpectedScale = "native"
+		}, retrieval.ArtifactPackingComplete, []string{"record-0", "record-1"}},
+		{"complete-at-limit", func(f *fixture) {
+			f.b.Options.Render.Resource.MaxMeasurements = 3
+		}, retrieval.ArtifactPackingComplete, []string{"record-0", "record-1"}},
+		{"rank-before-zero", func(f *fixture) {
+			f.batch.Documents[0].Rank = 2
+			f.batch.Documents[1].Rank = 0
+		}, retrieval.ArtifactPackingComplete, []string{"record-0", "record-1"}},
+		{"equal-reciprocal-scores", func(f *fixture) {
+			// float64(1<<60+1) rounds to 1<<60: equal adapter scores fall back to canonical ID.
+			f.batch.Documents[0].Rank = 1<<60 + 1
+			f.batch.Documents[1].Rank = 1 << 60
+		}, retrieval.ArtifactPackingComplete, []string{"record-0", "record-1"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture(t)
+			tc.arrange(f)
+			// Act
+			out, err := f.b.Run(t.Context())
+			check(t, err)
+			decoded, err := bridge.Decode[uncertainty](
+				t.Context(),
+				out.Durable,
+				bridge.Registry[uncertainty]("host.uncertainty/1"),
+			)
+			// Assert: renderer-produced evidence satisfies every relational invariant.
+			check(t, err)
+			got := []string{}
+			for _, s := range decoded.Evidence.Snippets {
+				got = append(got, s.DocumentID)
+			}
+			if decoded.Evidence.Resource.Packing != tc.packing || !slices.Equal(got, tc.order) {
+				t.Fatalf("packing %s, order %v", decoded.Evidence.Resource.Packing, got)
+			}
+		})
+	}
+}
+
+// corruptRelation applies one relational fault and returns replacement public text, if any.
+func corruptRelation(t *testing.T, fault string, side *bridge.Sidecar[uncertainty]) string {
+	t.Helper()
+	var err error
+	text := ""
+	switch fault {
+	case "swap":
+		a, b := &side.Snippets[0], &side.Snippets[1]
+		*a, *b = *b, *a
+		a.Span, b.Span = b.Span, a.Span
+	case "derived":
+		a := &side.Snippets[0]
+		a.Mapping, err = source.DerivedText(a.Content, a.Mapping.Supports())
+		check(t, err)
+	case "missing-counted":
+		side.Snippets = side.Snippets[:1]
+		side.RenderedSnippetCount = 1
+	case "contributor":
+		side.Snippets[0].Contributors[0].InputIndex = 1
+	case "canonical-id":
+		side.Snippets[0].DocumentID = "record-1"
+	case "missing-snippets":
+		side.Snippets = nil
+	case "native-score":
+		side.Snippets[0].Rank++
+	case "same-span":
+		side.Snippets[1].Span = side.Snippets[0].Span
+	case "conflict":
+		side.Snippets[0].Contributors[0].FullDocument = false
+		side.Snippets[0].Contributors[0].DeliveryUncertain = true
+	case "both-flags":
+		side.Snippets[0].DeliveryUncertain = true
+		side.Snippets[0].Contributors[0].DeliveryUncertain = true
+	case "duplicate-snippet":
+		side.Snippets[1] = side.Snippets[0]
+	case "false-completeness", "contributor-completeness":
+		side.Precision = "unavailable"
+		side.Truncated = true
+		for i := range side.Snippets {
+			side.Snippets[i].Span = nil
+			side.Snippets[i].FullDocument = false
+			side.Snippets[i].DeliveryUncertain = true
+			side.Snippets[i].Contributors[0].FullDocument = false
+			side.Snippets[i].Contributors[0].DeliveryUncertain = true
+		}
+		if fault == "false-completeness" {
+			side.Snippets[0].FullDocument = true
+			side.Snippets[0].DeliveryUncertain = false
+		} else {
+			side.Snippets[0].Contributors[0].FullDocument = true
+			side.Snippets[0].Contributors[0].DeliveryUncertain = false
+		}
+	case "truncated-precision":
+		side.Truncated = true
+	default:
+		text = corruptInventory(t, fault, side)
+	}
+	return text
+}
+
+// corruptInventory applies faults found in iteration 3 reviews and iteration 5 self-review.
+func corruptInventory(t *testing.T, fault string, side *bridge.Sidecar[uncertainty]) string {
+	t.Helper()
+	text := ""
+	switch fault {
+	case "last-while-limited":
+		// A3-01/B3-01: the limit is observed only before a remaining input.
+		side.Snippets = side.Snippets[1:]
+		side.RenderedSnippetCount = 1
+		side.Resource.Measurements = 2
+		side.Resource.MaxMeasurements = 2
+		side.Resource.Packing = retrieval.ArtifactPackingMeasurementLimited
+	case "wrong-boundary":
+		side.Boundary = "boundary absent from text"
+	case "unreachable-span":
+		side.Boundary = side.Text
+	case "impossible-max":
+		side.Resource.MaxOutputBytes = 1
+	case "short-max":
+		side.Resource.MaxOutputBytes = len(side.Boundary) + len(side.Snippets[0].Content)
+	case "blank-profile":
+		side.Resource.Profile = " "
+	case "empty-profile":
+		side.Resource.Profile = ""
+	case "blank-unit":
+		side.Resource.Unit = " "
+	case "zero-candidates":
+		side.Resource.MaxCandidates = 0
+	case "no-support":
+		side.Snippets[0].Supports = nil
+	case "duplicate-support":
+		side.Snippets[0].Supports = append(side.Snippets[0].Supports, side.Snippets[0].Supports[0])
+	case "rank-order":
+		side.Inputs[0].Rank = 99
+		side.Snippets[0].Rank = 99
+	case "blank-content":
+		side.Precision = "unavailable"
+		side.Truncated = true
+		for i := range side.Snippets {
+			side.Snippets[i].Span = nil
+			side.Snippets[i].FullDocument = false
+			side.Snippets[i].DeliveryUncertain = true
+			side.Snippets[i].Contributors[0].FullDocument = false
+			side.Snippets[i].Contributors[0].DeliveryUncertain = true
+		}
+		side.Snippets[0].Content = " "
+		side.Snippets[0].Mapping = source.MappedText{}
+	case "separator":
+		text = replaceSeparator(t, side)
+	case "candidates-truncated":
+		side.Progress.CandidatesTruncated = true
+	case "blank-extractor":
+		side.Inputs[0].Extractor = " "
+	case "blank-extra-source":
+		side.Inputs[0].Sources = append(side.Inputs[0].Sources, bridge.SourceIdentity{ID: " ", Revision: "r"})
+	case "complete-at-limit-empty":
+		// A5-01: with the budget spent by the boundary, any input is a measurement stop.
+		side.Snippets = nil
+		side.RenderedSnippetCount = 0
+		side.Resource.Measurements = 1
+		side.Resource.MaxMeasurements = 1
+	case "rank-zero-bound":
+		// B6-02: rank zero becomes a batch position of at most len(Inputs).
+		side.Inputs[0].Rank = 10
+		side.Snippets[0].Rank = 10
+	case "mixed-delivery":
+		// B7-03: projection callbacks are shared, so an original sibling of a full document is full.
+		side.Snippets[1].FullDocument, side.Snippets[1].DeliveryUncertain = false, true
+		c := &side.Snippets[1].Contributors[0]
+		c.FullDocument, c.DeliveryUncertain = false, true
+	case "mapped-and-unmapped":
+		// B8-02: only a mapping callback leaves an original mapped snippet uncertain, and it maps every snippet.
+		for i := range side.Snippets {
+			side.Snippets[i].FullDocument, side.Snippets[i].DeliveryUncertain = false, true
+			c := &side.Snippets[i].Contributors[0]
+			c.FullDocument, c.DeliveryUncertain = false, true
+		}
+		if side.Snippets[0].Mapping.Text() == "" {
+			t.Fatal("fixture snippet has no mapping")
+		}
+		side.Snippets[1].Mapping = source.MappedText{}
+	case "coverage-empty", "coverage-blank", "coverage-duplicate", "coverage-status", "coverage-unavailable",
+		"coverage-without-retrieval":
+		corruptCoverage(fault, side)
+	case "rank-zero-tie":
+		// A7-01: position two ties with rank two, so record-0 would come first.
+		swapInputIDs(side)
+		side.Inputs[0].Rank = 2
+		side.Snippets[0].Rank = 2
+	case "rank-after-zero":
+		// A7-01: rank one precedes or ties every batch position, so record-0 would come first.
+		swapInputIDs(side)
+		side.Inputs[1].Rank = 1
+		side.Snippets[1].Rank = 1
+	case "complete-at-limit-remaining":
+		side.Snippets = side.Snippets[:1]
+		side.RenderedSnippetCount = 1
+		side.Resource.Measurements = 2
+		side.Resource.MaxMeasurements = 2
+	default:
+		t.Fatalf("unknown fault %s", fault)
+	}
+	return text
+}
+
+// corruptCoverage breaks one memy search admission rule (B8-03).
+func corruptCoverage(fault string, side *bridge.Sidecar[uncertainty]) {
+	switch fault {
+	case "coverage-empty":
+		side.Coverage = nil
+	case "coverage-blank":
+		side.Coverage = append(side.Coverage, memy.Coverage{Backend: " ", Status: "ready"})
+	case "coverage-duplicate":
+		side.Coverage = append(side.Coverage, side.Coverage[0])
+	case "coverage-status":
+		side.Coverage[0].Status = "unknown"
+	case "coverage-unavailable":
+		side.Coverage[0].Status = "unavailable"
+	case "coverage-without-retrieval":
+		side.Coverage[0].Backend = "other"
+	}
+}
+
+// reseal applies a sidecar change, replaces public text when the change returns
+// one, and recomputes the digest so only relational checks can reject it.
+func reseal(
+	t *testing.T,
+	durable []byte,
+	publicText string,
+	mutate func(*bridge.Sidecar[uncertainty]) string,
+) []byte {
+	t.Helper()
+	var wire map[string]json.RawMessage
+	check(t, json.Unmarshal(durable, &wire))
+	var extensions []map[string]json.RawMessage
+	check(t, json.Unmarshal(wire["extensions"], &extensions))
+	var side bridge.Sidecar[uncertainty]
+	check(t, json.Unmarshal(extensions[0]["payload"], &side))
+	if text := mutate(&side); text != "" {
+		replacePublicText(t, wire, publicText, text)
+	}
+	side.Digest = ""
+	raw, err := json.Marshal(side)
+	check(t, err)
+	digest := sha256.Sum256(raw)
+	side.Digest = hex.EncodeToString(digest[:])
+	extensions[0]["payload"], err = json.Marshal(side)
+	check(t, err)
+	wire["extensions"], err = json.Marshal(extensions)
+	check(t, err)
+	raw, err = json.Marshal(wire)
+	check(t, err)
+	return raw
+}
+
+// swapInputIDs exchanges the canonical IDs of two inputs with their references
+// and snippets, leaving every association consistent.
+func swapInputIDs(side *bridge.Sidecar[uncertainty]) {
+	a, b := &side.Inputs[0].Reference.RecordID, &side.Inputs[1].Reference.RecordID
+	*a, *b = *b, *a
+	for i := range side.Inputs {
+		side.References[i] = side.Inputs[i].Reference
+		side.Snippets[i].DocumentID = side.Inputs[i].Reference.RecordID
 	}
 }

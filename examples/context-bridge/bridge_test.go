@@ -21,6 +21,7 @@ import (
 
 	bridge "github.com/skosovsky/ragy/examples/context-bridge"
 
+	ragycontext "github.com/skosovsky/ragy/integration/contexty"
 	"github.com/skosovsky/ragy/retrieval"
 	"github.com/skosovsky/ragy/source"
 )
@@ -187,23 +188,26 @@ func newFixture(t testing.TB) *fixture {
 		},
 		Options: bridge.Options[metadata]{
 			UncertaintyType: "host.uncertainty/1",
-			MessageID:       "message",
-			Role:            contexty.RoleUser,
-			Prefix:          "<context>\n",
-			Suffix:          "\n</context>",
+			ExpectedScale:   "native",
+			Message: ragycontext.Options{
+				MessageID: "message",
+				Role:      contexty.RoleUser,
+				Prefix:    "<context>\n",
+				Suffix:    "\n</context>",
+				Limits: ragycontext.Limits{
+					Bytes:     100000,
+					Runes:     100000,
+					JSONBytes: 1000000,
+					Tokens:    100000,
+					Tokenizer: "fixture-code-points",
+					MeasureTokens: func(ctx context.Context, text string) (int64, error) {
+						return int64(utf8.RuneCountInString(text)), ctx.Err()
+					},
+				},
+			},
 			Render: retrieval.ArtifactRenderOptions[metadata]{
 				Resource:  retrieval.RuneResource(10000),
 				CloneMeta: func(m metadata) (metadata, error) { m.Private = append([]string(nil), m.Private...); return m, nil },
-			},
-			Limits: bridge.Limits{
-				Bytes:     100000,
-				Runes:     100000,
-				JSONBytes: 1000000,
-				Tokens:    100000,
-				Tokenizer: "fixture-code-points",
-				MeasureTokens: func(ctx context.Context, text string) (int64, error) {
-					return int64(utf8.RuneCountInString(text)), ctx.Err()
-				},
 			},
 		},
 		Publish: sink.publish,
@@ -463,7 +467,7 @@ func TestForgetSinkFailureAndIdempotentResume(t *testing.T) {
 }
 
 func TestNativeScoreEvidenceAndRankPolicy(t *testing.T) {
-	for _, state := range []string{"absent", "zero", "negative", "incompatible"} {
+	for _, state := range []string{"absent", "zero", "negative"} {
 		t.Run(state, func(t *testing.T) {
 			// Arrange: equal rank ties with reversed candidate order.
 			f := newFixture(t)
@@ -487,11 +491,11 @@ func TestRewriteAndTruncationCannotClaimExactSpans(t *testing.T) {
 			// Arrange: repeated UTF-8 source and JSON escaping already supplied by fixture.
 			f := newFixture(t)
 			if mode == "rewrite" {
-				f.b.Options.Rewrite = func(ctx context.Context, s string) (string, error) {
+				f.b.Options.Message.Rewrite = func(ctx context.Context, s string) (string, error) {
 					return strings.ReplaceAll(s, "повтор", "изменён"), ctx.Err()
 				}
 			} else {
-				f.b.Options.TruncateRunes = 50
+				f.b.Options.Message.TruncateRunes = 50
 			}
 			// Act.
 			out, err := f.b.Run(t.Context())
@@ -510,7 +514,7 @@ func TestRewriteAndTruncationCannotClaimExactSpans(t *testing.T) {
 }
 
 func TestCodecRejectsLossCorruptionAndUnknownSchema(t *testing.T) {
-	for _, fault := range []string{"missing-codec", "missing-sidecar", "wrong-text", "span", "schema", "duplicate", "unknown", "nil-sidecar"} {
+	for _, fault := range []string{"missing-codec", "missing-sidecar", "wrong-text", "span", "schema", "duplicate", "unknown", "outer", "alias", "nil-sidecar"} {
 		t.Run(fault, func(t *testing.T) {
 			// Arrange.
 			f := newFixture(t)
@@ -527,6 +531,10 @@ func TestCodecRejectsLossCorruptionAndUnknownSchema(t *testing.T) {
 				var wire map[string]json.RawMessage
 				check(t, json.Unmarshal(raw, &wire))
 				switch fault {
+				case "outer":
+					wire["future"] = json.RawMessage("true")
+				case "alias":
+					wire["ROLE"] = json.RawMessage(`"tool"`)
 				case "missing-sidecar":
 					delete(wire, "extensions")
 				case "nil-sidecar":
@@ -573,16 +581,16 @@ func TestFinalResourceBudgetsAreIndependent(t *testing.T) {
 			f := newFixture(t)
 			switch unit {
 			case "bytes":
-				f.b.Options.Limits.Bytes = 60
+				f.b.Options.Message.Limits.Bytes = 60
 			case "runes":
-				f.b.Options.Limits.Runes = 30
+				f.b.Options.Message.Limits.Runes = 30
 			case "json":
-				f.b.Options.Limits.JSONBytes = 1000
+				f.b.Options.Message.Limits.JSONBytes = 1000
 			case "tokens":
-				f.b.Options.Limits.Tokens = 30
+				f.b.Options.Message.Limits.Tokens = 30
 			case "wrapped":
-				f.b.Options.Prefix = strings.Repeat("wrap", 100)
-				f.b.Options.Limits.Tokens = 200
+				f.b.Options.Message.Prefix = strings.Repeat("wrap", 100)
+				f.b.Options.Message.Limits.Tokens = 200
 			}
 			// Act.
 			_, err := f.b.Run(t.Context())
@@ -645,9 +653,9 @@ func TestCancellationAndDeadlineAtCooperativeBoundaries(t *testing.T) {
 						return retrieval.Document[metadata]{}, private
 					}
 				case "rewrite":
-					f.b.Options.Rewrite = func(context.Context, string) (string, error) { return "", private }
+					f.b.Options.Message.Rewrite = func(context.Context, string) (string, error) { return "", private }
 				case "serialization":
-					f.b.Options.Limits.MeasureTokens = func(context.Context, string) (int64, error) { return 0, private }
+					f.b.Options.Message.Limits.MeasureTokens = func(context.Context, string) (int64, error) { return 0, private }
 				case "publication":
 					f.b.Publish = func(context.Context, bridge.Published[uncertainty]) error { return private }
 				}
@@ -731,7 +739,7 @@ func TestHostRoleAndUncertaintyIdentityFailClosed(t *testing.T) {
 		t.Run(string(role), func(t *testing.T) {
 			// Arrange.
 			f := newFixture(t)
-			f.b.Options.Role = role
+			f.b.Options.Message.Role = role
 			// Act.
 			_, err := f.b.Run(t.Context())
 			// Assert.
@@ -843,7 +851,7 @@ func TestAuthorityRevokedAfterRecallBeforePublication(t *testing.T) {
 func TestDeliveryOnFinalContextBytes(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
-	f.b.Options.Prefix = "До <&>\n"
+	f.b.Options.Message.Prefix = "До <&>\n"
 	// Act.
 	out, err := f.b.Run(t.Context())
 	check(t, err)
@@ -859,7 +867,7 @@ func TestDeliveryOnFinalContextBytes(t *testing.T) {
 	if string(raw) != string(out.Durable) || string(received.Public) != string(out.Public) ||
 		public.Role != out.Message.Role ||
 		public.Text != out.Evidence.Text ||
-		!strings.HasPrefix(public.Text, f.b.Options.Prefix) ||
+		!strings.HasPrefix(public.Text, f.b.Options.Message.Prefix) ||
 		len(received.Evidence.Snippets) == 0 {
 		t.Fatal("wire projection drift")
 	}

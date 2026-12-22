@@ -107,12 +107,18 @@ decision. The collision is synthetic.
 A group is confirmed only when every part is confirmed. Missing takes priority
 over unknown. The application decides whether to clarify, refuse or send.
 
+For one authorized artifact use [ragycontext.Build and CheckCompiled](../integration/contexty/README.md).
+The host owns history, cancellation, token measurement and the final transport.
+For canonical records see [the two compositions](context-bridge.md).
+
 The [contexty bridge](../examples/context-bridge/sidecar.go) verifies its own
 durable extension and decoded public message with one contributor per snippet.
-Both paths use `source.ByteSpan.Matches` for exact decoded bytes. The bridge
+Both paths compare exact decoded bytes at code point boundaries. The bridge
+validates the message text once and then checks each span against it. It
 shifts spans for wrappers and invalidates them on rewriting or truncation.
 Its scope, epoch and input checks belong to its distinct wire contract.
-No additional search or stored-data migration is required.
+No additional search is required. Stored snapshots stay readable except those
+listed in the [migration](context-bridge-migration.md).
 
 ### Execution envelope delivery
 

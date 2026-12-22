@@ -149,6 +149,7 @@ func consume(t *testing.T, source, version string, env []string, paths []string)
 	command(t, dir, env, "go", "test", "-mod=mod", "-race", "-count=1", bridge+"/...")
 	checkResolvedModules(t, dir, env, paths, version)
 	command(t, dir, env, "go", "run", "-mod=readonly", bridge+"/cmd/demo")
+	contextConsumer(t, source, version, env, paths)
 	checkResolvedModules(t, dir, env, paths, version)
 }
 

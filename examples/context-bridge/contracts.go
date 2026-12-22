@@ -10,6 +10,7 @@ import (
 
 	ragy "github.com/skosovsky/ragy"
 	"github.com/skosovsky/ragy/access"
+	ragycontext "github.com/skosovsky/ragy/integration/contexty"
 	"github.com/skosovsky/ragy/retrieval"
 )
 
@@ -31,28 +32,12 @@ type Batch[M any] struct {
 	Omissions int
 }
 
-// Limits bounds independent final representations; MeasureTokens receives public role/text JSON.
-type Limits struct {
-	Bytes         int
-	Runes         int
-	JSONBytes     int
-	Tokens        int64
-	Tokenizer     string
-	MeasureTokens func(context.Context, string) (int64, error)
-}
-
-// Options declares host transformation, role and final materialization policy.
-// Rewrite is support-only; a nonzero TruncateRunes bounds final text explicitly.
+// Options combines public message projection with canonical record policy.
 type Options[M any] struct {
 	UncertaintyType string
-	MessageID       string
-	Role            contexty.Role
-	Prefix          string
-	Suffix          string
-	Rewrite         func(context.Context, string) (string, error)
-	TruncateRunes   int
+	Message         ragycontext.Options
+	ExpectedScale   retrieval.ScoreSemantics
 	Render          retrieval.ArtifactRenderOptions[M]
-	Limits          Limits
 }
 
 // Bridge leaves all business types and policies with the host.

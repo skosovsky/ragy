@@ -16,6 +16,7 @@ type mapped[M any] struct {
 	ordinal int
 }
 type search[M any] struct {
+	scale     retrieval.ScoreSemantics
 	scope     memy.Scope
 	items     []mapped[M]
 	coverage  []memy.Coverage
@@ -50,8 +51,11 @@ func (s search[M]) Search(
 			out.CandidatesTruncated = true
 			break
 		}
-		rank := i + 1
-		score := 1 / float64(rank)
+		if item.doc.ScoreState.IsScored() &&
+			(item.doc.ScoreState != retrieval.ScorePresent || s.scale == "" || item.doc.ScoreSemantics != s.scale) {
+			return memy.SearchResult{}, memy.ErrUnsupported
+		}
+		score := 1 / float64(item.ordinal)
 		out.Candidates = append(out.Candidates, memy.Candidate{
 			RecordID: item.ref.RecordID,
 			Revision: item.ref.Revision,
@@ -60,7 +64,7 @@ func (s search[M]) Search(
 			),
 			Signals: []memy.SearchSignal{
 				{
-					Backend: "retrieval",
+					Backend: searchBackend,
 					Rank:    item.ordinal,
 					Score:   memy.Score{Present: item.doc.ScoreState.IsScored(), Value: item.doc.Score},
 				},

@@ -15,4 +15,5 @@ use (
 	./examples/conformance
 	./examples/planner
 	./examples/resilience
+	./integration/contexty
 )

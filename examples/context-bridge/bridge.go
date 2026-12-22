@@ -2,13 +2,14 @@ package bridge
 
 import (
 	"context"
-	"encoding/json"
-	"unicode/utf8"
+	"errors"
 
 	"github.com/skosovsky/contexty"
 	"github.com/skosovsky/memy"
 
+	ragycontext "github.com/skosovsky/ragy/integration/contexty"
 	"github.com/skosovsky/ragy/retrieval"
+	"github.com/skosovsky/ragy/source"
 )
 
 // Run captures an epoch, recalls canonical payload, renders, encodes and publishes under a lineage fence.
@@ -33,6 +34,9 @@ func (b Bridge[P, R, A, M, U]) Run(ctx context.Context) (Published[U], error) {
 		if current.Epoch != out.Evidence.Epoch {
 			return Published[U]{}, failure("empty-gate", memy.ErrStaleInput)
 		}
+		if err := b.Read.Check(ctx); err != nil {
+			return Published[U]{}, failure("delivery", err)
+		}
 		return out, nil
 	}
 	publicationErr := b.Engine.WithDerivedWrite(
@@ -49,6 +53,9 @@ func (b Bridge[P, R, A, M, U]) Run(ctx context.Context) (Published[U], error) {
 			if decodeErr != nil {
 				return decodeErr
 			}
+			if err := b.Read.Check(writeCtx); err != nil {
+				return err
+			}
 			if err := b.Publish(writeCtx, snapshot); err != nil {
 				return err
 			}
@@ -57,6 +64,9 @@ func (b Bridge[P, R, A, M, U]) Run(ctx context.Context) (Published[U], error) {
 	)
 	if publicationErr != nil {
 		return Published[U]{}, failure("publication", publicationErr)
+	}
+	if err := b.Read.Check(ctx); err != nil {
+		return Published[U]{}, failure("delivery", err)
 	}
 	return out, nil
 }
@@ -67,13 +77,7 @@ func (b Bridge[P, R, A, M, U]) validate() error {
 		return memy.ErrInvalid
 	}
 	o := b.Options
-	if o.UncertaintyType == "" || o.MessageID == "" || (o.Role != contexty.RoleUser && o.Role != contexty.RoleTool) ||
-		o.Render.DedupKey != nil || o.TruncateRunes < 0 || !utf8.ValidString(o.Prefix+o.Suffix) {
-		return memy.ErrInvalid
-	}
-	l := o.Limits
-	if l.Bytes <= 0 || l.Runes <= 0 || l.JSONBytes <= 0 || l.Tokens <= 0 || l.Tokenizer == "" ||
-		l.MeasureTokens == nil {
+	if o.UncertaintyType == "" || o.Render.DedupKey != nil || o.Message.Validate() != nil {
 		return memy.ErrInvalid
 	}
 	return b.Scope.Validate()
@@ -104,7 +108,7 @@ func (b Bridge[P, R, A, M, U]) prepare(ctx context.Context) (Published[U], error
 		b.Authority,
 		b.Scope,
 		"context",
-		search[M]{scope: b.Scope, items: items, coverage: batch.Coverage},
+		search[M]{scale: b.Options.ExpectedScale, scope: b.Scope, items: items, coverage: batch.Coverage},
 		memy.ScoreRanker[P, R]{},
 		memy.RecallOptions{
 			Read:   memy.ReadOptions{Purpose: b.Purpose},
@@ -123,13 +127,26 @@ func (b Bridge[P, R, A, M, U]) prepare(ctx context.Context) (Published[U], error
 	if err != nil {
 		return Published[U]{}, err
 	}
+	// The general renderer includes source labels and ranks by default.
+	// Only the host can opt into additional public formatting.
+	if b.Options.Render.FormatSnippet == nil {
+		b.Options.Render.FormatSnippet = func(s retrieval.ContextSnippet[M]) (retrieval.FormattedSnippet, error) {
+			return retrieval.FormattedSnippet{Text: s.Content, ContentSpan: source.ByteSpan{End: len(s.Content)}}, nil
+		}
+	}
 	artifact, err := (retrieval.DefaultArtifactRenderer[M]{}).Render(ctx, b.Read,
 		retrieval.NewResultSet(docs, retrieval.DocumentIDResolver[M]{}), b.Options.Render)
 	if err != nil {
 		return Published[U]{}, err
 	}
-	side := newSidecar(
-		artifact,
+	projection, err := ragycontext.Build(ctx, b.Read, artifact, b.Options.Message)
+	if errors.Is(err, retrieval.ErrArtifactLimit) {
+		return Published[U]{}, errors.Join(memy.ErrBudget, err)
+	}
+	if err != nil {
+		return Published[U]{}, err
+	}
+	side := newSidecar(artifact, projection,
 		refs,
 		uncertainties,
 		b.Scope,
@@ -140,11 +157,7 @@ func (b Bridge[P, R, A, M, U]) prepare(ctx context.Context) (Published[U], error
 		recalled.Records,
 	)
 	side.UncertaintyType = b.Options.UncertaintyType
-	side, err = transform(ctx, side, b.Options)
-	if err != nil {
-		return Published[U]{}, err
-	}
-	return encode(ctx, b.Options, side)
+	return encode(ctx, b.Options, side, projection)
 }
 
 func (b Bridge[P, R, A, M, U]) project(
@@ -222,14 +235,8 @@ func validateProvenance[P, R, M any](doc retrieval.Document[M], record memy.Reco
 
 // PublicJSON exposes only host-approved role and rendered text; sidecar stays private.
 func PublicJSON(role contexty.Role, text string) ([]byte, error) {
-	return json.Marshal(struct {
-		Role contexty.Role `json:"role"`
-		Text string        `json:"text"`
-	}{role, text})
+	return ragycontext.PublicJSON(role, text)
 }
-
-// Wrap shifts snippet coordinates into a final decoded text envelope.
-func Wrap(text, prefix, suffix string) string { return prefix + text + suffix }
 
 func findMapped[M any](items []mapped[M], id string) *mapped[M] {
 	for i := range items {
