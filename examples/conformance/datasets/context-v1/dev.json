@@ -1,0 +1,159 @@
+{
+  "schema_version": "rental-context/v1",
+  "dataset_id": "ragy-rental-v1",
+  "split": "dev",
+  "queries": [
+    {
+      "query_id": "dev-q01",
+      "scope": "public",
+      "text": "Сколько держится бронь велосипеда для группы?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "d01",
+          "excerpt": "Бронь держится тридцать минут после назначенного времени."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "d01",
+          "excerpt": "бронь снимается сразу, если никто не пришёл вовремя."
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q02",
+      "scope": "public",
+      "text": "Какой залог за электровелосипед и можно ли наличными?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "d01",
+          "excerpt": "За электровелосипед залог составляет 12000 рублей."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "d01",
+          "excerpt": "Наличные для этого залога не принимаются"
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q03",
+      "scope": "team-a",
+      "text": "Как открыть смену на терминале и что делать без связи?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "d02",
+          "excerpt": "terminal shift open --cashier \"$CASHIER\""
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "d02",
+          "excerpt": "Не открывайте вторую смену: она заблокирует отчёт за день."
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q04",
+      "scope": "team-a",
+      "text": "Как закрыть смену поздно вечером?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "d02",
+          "excerpt": "Закройте смену командой `terminal shift close`."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "d02",
+          "excerpt": "После 23:00 закрывать смену нельзя: терминал обновляется."
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q05",
+      "scope": "public",
+      "text": "Есть ли скидка на палатку на неделю в мае?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "d03",
+          "excerpt": "При прокате от семи суток действует скидка 20 процентов"
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "d03",
+          "excerpt": "Скидка не распространяется на праздничные дни с 1 по 10 мая"
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q06",
+      "scope": "public",
+      "text": "Сколько стоит вернуть мокрую палатку?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "d03",
+          "excerpt": "Возвращайте палатку сухой и сложенной."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "d03",
+          "excerpt": "Мокрую палатку мы сушим сами, это стоит 400 рублей."
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q07",
+      "scope": "public",
+      "text": "Бесплатна ли доставка каяка при большом заказе?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "d04",
+          "excerpt": "Заказы от 10000 рублей доставляем бесплатно."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "d04",
+          "excerpt": "их перевозка всегда платная, 900 рублей."
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q08",
+      "scope": "public",
+      "text": "Сколько стоит доставка за город на сто двадцать километров?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "d04",
+          "excerpt": "40 рублей за километр от ближайшего пункта."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "d04",
+          "excerpt": "Дальше ста километров доставка возможна только по предоплате"
+        }
+      ]
+    }
+  ]
+}

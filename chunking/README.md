@@ -37,10 +37,35 @@ Custom separator bytes remain inside a merged fragment but are omitted when a
 separator becomes a split boundary; repeated boundary delimiters are omitted too.
 For size=2 and separator “|”, “ab||cd” yields “ab”, “cd”. Select separators whose
 omission is acceptable; exact coordinates alone do not prove full information
-coverage. Markdown is a trimmed hash-line heuristic (`#anything`), including
-hash lines inside fenced code, with no Setext parser. Default sentence segmentation
-is punctuation-based, not abbreviation/decimal-aware NLP. Bring your own segmenter
-when these grammars are unsuitable; no model/provider fallback is installed.
+coverage. Default sentence segmentation is punctuation-based, not
+abbreviation/decimal-aware NLP. Bring your own segmenter when these grammars are
+unsuitable; no model/provider fallback is installed.
+
+### Markdown sections
+
+`Markdown.Split` starts a section at a heading line and then applies the recursive
+splitter inside each section. It supports this subset. A line ends with LF, CRLF
+or CR.
+
+| Line | Starts a section |
+|---|---|
+| Up to 3 spaces, 1 to 6 `#`, then a space, a tab or the end of the line: `# A`, `   ## A`, `#` | Yes |
+| 4 or more spaces or a tab before `#`: `    # A` | No |
+| No space after `#`, or more than 6 `#`: `#tag`, `#5`, `####### A` | No |
+| `#` after other text, a quote mark or a list mark: `> # A`, `- # A`, `\# A` | No |
+| Any line inside a fenced code block | No |
+| Any line after a fence that is never closed | No, up to the end of the document |
+
+A fence opens with up to 3 spaces and at least 3 backticks or tildes. Text after
+opening backticks must not contain a backtick. The fence closes with up to 3
+spaces and at least as many of the same characters, followed only by spaces or tabs.
+
+Setext headings (`===`), HTML, front matter and code inside lists or quotes are not
+parsed. A `# A` line at the start of a line inside them counts as a heading. If a code
+block opens on the list mark line (`- ` and three backticks), its closing line opens a
+new block here and hides later headings. Start such a block on its own line. Sections
+cover the whole input. A section or code block longer than the chunk size is still
+split by size.
 
 SentenceSegmenter ranges must be ordered, nonoverlapping, nonempty and on UTF-8
 boundaries. Prefix/tail/inter-range omissions may contain whitespace only.
@@ -69,6 +94,30 @@ Source/chunk Meta and projected Meta are borrowed host values unless a callback
 explicitly clones them. Contextual callbacks concurrently read immutable metadata;
 no JSON clone is silently added to BYOT. SourceMapping owns its internal supports;
 original quote Content stays separate from synthetic Context/IndexText.
+
+## Changing boundaries or index text
+
+Old offsets, chunk IDs and vectors are not valid for new boundaries. A change of
+the splitter, its version, sizes, separators or the `IndexText` policy needs a full
+rebuild from the retained originals:
+
+1. Choose a new `lifecycle.Identity.Transformation`. The section grammar above is
+   such a change for every index built with an earlier `Markdown.Split`.
+2. Split and index into a separate copy with `Executor.Prepare` and `Stage`. Readers
+   keep the published pair of index and sources.
+3. Compare the copy with the plan and the originals: number of chunks, every start
+   and end, the original bytes at that range, and every reference including its
+   transformation.
+4. Call `Executor.Publish` only after a full match, then capture a new publication.
+   A reader that captured the old publication keeps the old pair.
+
+If anything differs, do not publish. Readers stay on the old pair. Fix the cause and
+rebuild. Never move old offsets to the new copy.
+[A test](../examples/conformance/context_comparison/rebuild_unix_test.go) shows this order.
+
+A heading path in `IndexText`, a window of neighboring chunks and a retained parent
+are host choices. [The context comparison](../examples/conformance/context_comparison/README.md)
+measures all three and does not recommend any of them as a default.
 
 [Current retained-source integration guide](../source/README.md) links runnable
 source→layout→chunk→index→authorized Resolve profiles and their exact boundaries.

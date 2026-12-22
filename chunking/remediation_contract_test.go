@@ -200,10 +200,6 @@ func TestDeclaredSplitterGrammarAndBoundaryOmissions(t *testing.T) {
 	if err != nil || len(chunks) != 2 || chunks[0].InputSpan.End != 8 || chunks[1].InputSpan.Start != 5 {
 		t.Fatal(chunks, err)
 	}
-	spans, err := markdownRanges(t.Context(), "# H\n```\n#code\n```\nSetext\n===\n")
-	if err != nil || len(spans) != 2 || spans[1].Start != 8 {
-		t.Fatal(spans, err)
-	}
 	sentences, err := (DefaultSentenceSegmenter{}).Split(t.Context(), "v1.2 Mr.X!")
 	if err != nil || len(sentences) != 3 {
 		t.Fatal(sentences, err)

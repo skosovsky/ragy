@@ -21,6 +21,46 @@ func FuzzRecursiveCoordinates(f *testing.F) {
 		checkRecursiveCoordinateProperty(t, text, sizeByte, overlapByte)
 	})
 }
+
+// Fragments keep source order and drop only surrounding whitespace.
+func FuzzMarkdownCoordinates(f *testing.F) {
+	for _, text := range []string{"# A\r\n```\r\n# b\r\n```\r\n# C", "~~~\n# A", " \n\t# A\r#\r## Б", "``` `\n# A\n"} {
+		f.Add(text)
+	}
+	f.Fuzz(func(t *testing.T, text string) {
+		if !utf8.ValidString(text) || strings.TrimSpace(text) == "" {
+			return
+		}
+		// Arrange. One chunk per section: the size exceeds every input.
+		base, err := chunking.NewRecursive[struct{}](len(text)+1, 0, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		splitter, err := chunking.NewMarkdown(base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Act.
+		chunks, err := splitter.Split(t.Context(), originalDocument(t, text))
+		// Assert.
+		if err != nil {
+			t.Fatal(err)
+		}
+		end := 0
+		for _, chunk := range chunks {
+			at := chunk.SourceMapping.Fragments()[0].Location.Span
+			if at != chunk.InputSpan || at.Start < end || text[at.Start:at.End] != chunk.Content ||
+				strings.TrimSpace(text[end:at.Start]) != "" {
+				t.Fatalf("%v after %d: %q", at, end, chunk.Content)
+			}
+			end = at.End
+		}
+		if strings.TrimSpace(text[end:]) != "" {
+			t.Fatalf("lost tail %q", text[end:])
+		}
+	})
+}
+
 func TestInvalidSegmenterRangesRejectBeforeEmbedding(t *testing.T) {
 	// Arrange: transformed/reordered segments cannot be treated as original ranges.
 	segmenter := &fixedSegmenter{Spans: []source.ByteSpan{{Start: 4, End: 7}, {Start: 0, End: 3}}}

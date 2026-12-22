@@ -147,29 +147,6 @@ func separatorRanges(
 	return out, ctx.Err()
 }
 
-func markdownRanges(ctx context.Context, text string) ([]source.ByteSpan, error) {
-	var out []source.ByteSpan
-	start := 0
-	for cursor := 0; cursor < len(text); {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		end := len(text)
-		if next := strings.IndexByte(text[cursor:], '\n'); next >= 0 {
-			end = cursor + next
-		}
-		if cursor > start && strings.HasPrefix(strings.TrimSpace(text[cursor:end]), "#") {
-			out = append(out, source.ByteSpan{Start: start, End: cursor})
-			start = cursor
-		}
-		cursor = end + 1
-	}
-	if start < len(text) {
-		out = append(out, source.ByteSpan{Start: start, End: len(text)})
-	}
-	return out, ctx.Err()
-}
-
 func sentenceTexts(ctx context.Context, text string, spans []source.ByteSpan) ([]string, error) {
 	if len(spans) == 0 || !utf8.ValidString(text) {
 		return nil, ragy.ErrProtocol

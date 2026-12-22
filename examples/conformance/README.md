@@ -88,6 +88,9 @@ No result here changes a library default.
 | `datasets/task19` | `dev`, `holdout` | English operations facts. The holdout was opened on 2026-10-06, so it is diagnostic |
 | `datasets/task19-v2` | `calibration`, `holdout` | Russian clinic facts. Parameters use calibration only. The holdout became diagnostic after its first run on 2026-12-22 |
 
+[`context_comparison`](context_comparison/README.md) uses its own dataset
+`datasets/context-v1` with `dev` and `holdout` splits and its own report format.
+
 Relevance labels do not make a document mandatory. `required-<split>.json`
 lists mandatory parts as exact UTF-8 byte intervals and follows
 `datasets/required.schema.json`. It pins the corpus and split hashes, and

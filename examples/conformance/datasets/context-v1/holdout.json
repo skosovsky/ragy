@@ -1,0 +1,349 @@
+{
+  "schema_version": "rental-context/v1",
+  "dataset_id": "ragy-rental-v1",
+  "split": "holdout",
+  "queries": [
+    {
+      "query_id": "holdout-q01",
+      "scope": "public",
+      "text": "Можно ли подростку пятнадцати лет взять каяк?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "h01",
+          "excerpt": "Одноместный каяк выдаём с восемнадцати лет."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "h01",
+          "excerpt": "каяк выдаётся только вместе со взрослым на соседней лодке."
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q02",
+      "scope": "public",
+      "text": "Вернут ли деньги за каяк при плохой погоде?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "h01",
+          "excerpt": "Если выход закрыли мы, деньги возвращаются полностью."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "h01",
+          "excerpt": "Если вы отказались сами из-за дождя, возврата нет"
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q03",
+      "scope": "public",
+      "text": "Сколько времени можно работать перфоратором?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "h02",
+          "excerpt": "Работать перфоратором без перерыва можно не дольше пятнадцати минут."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "h02",
+          "excerpt": "иначе сгорит обмотка, и ремонт оплатит арендатор."
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q04",
+      "scope": "public",
+      "text": "Кто платит за износ диска плиткореза?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "h02",
+          "excerpt": "Износ диска до двух миллиметров входит в стоимость."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "h02",
+          "excerpt": "Износ сверх двух миллиметров оплачивается по 350 рублей"
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q05",
+      "scope": "public",
+      "text": "Можно ли отменить заказ бесплатно?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "h03",
+          "excerpt": "Заказ можно отменить бесплатно не позднее чем за сутки до начала."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "h03",
+          "excerpt": "При отмене меньше чем за сутки удерживается стоимость одного дня проката."
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q06",
+      "scope": "public",
+      "text": "Можно ли перенести дату заказа второй раз?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "h03",
+          "excerpt": "Дату можно перенести один раз без доплаты"
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "h03",
+          "excerpt": "Повторный перенос считается отменой и новым заказом."
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q07",
+      "scope": "public",
+      "text": "Что будет, если отменить заказ в последний день из-за болезни?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "h03",
+          "excerpt": "Отмена по болезни бесплатна в любое время."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "h03",
+          "excerpt": "Справку пришлите в течение пяти дней"
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q08",
+      "scope": "public",
+      "text": "Нужен ли шлем ребёнку к лыжам?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "h04",
+          "excerpt": "Шлем выдаём бесплатно"
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "h04",
+          "excerpt": "Детям до двенадцати лет шлем обязателен."
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q09",
+      "scope": "public",
+      "text": "Заточка кантов платная?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "h04",
+          "excerpt": "Заточка бесплатна раз в неделю для одного заказа."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "h04",
+          "excerpt": "Каждая следующая стоит 600 рублей."
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q10",
+      "scope": "public",
+      "text": "Удержат ли залог за поцарапанные или сломанные лыжи?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "h04",
+          "excerpt": "Царапины на скользящей поверхности считаются обычным износом"
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "h04",
+          "excerpt": "До оценки удерживается весь залог, но не дольше десяти дней."
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q11",
+      "scope": "public",
+      "text": "Можно ли оплатить весь заказ баллами?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "h05",
+          "excerpt": "Один балл равен одному рублю при следующем прокате."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "h05",
+          "excerpt": "Баллами можно оплатить не больше половины заказа."
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q12",
+      "scope": "team-a",
+      "text": "Какое давление держать в шинах зимой?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "h06",
+          "excerpt": "Зимой давление снижают на половину атмосферы."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "h06",
+          "excerpt": "Для шипованных шин норму не снижают."
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q13",
+      "scope": "team-a",
+      "text": "Как отправить велосипед в ремонт через консоль?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "h06",
+          "excerpt": "stock move --to repair \"$BIKE\""
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "h06",
+          "excerpt": "Если на него есть бронь на сегодня, сначала предупредите администратора"
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q14",
+      "scope": "public",
+      "text": "Можно ли прицепить детский прицеп к любому велосипеду?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "h07",
+          "excerpt": "Прицеп выдерживает двух детей общим весом до 40 килограммов."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "h07",
+          "excerpt": "Прицеп нельзя крепить к карбоновой раме."
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q15",
+      "scope": "public",
+      "text": "Покрывает ли страховка камеры кражу?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "h08",
+          "excerpt": "покрывает падение и попадание воды."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "h08",
+          "excerpt": "Страховка не покрывает кражу и утерю."
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q16",
+      "scope": "public",
+      "text": "Сколько стоит площадка у озера в субботу?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "h09",
+          "excerpt": "Час стоит 1500 рублей, меньше двух часов не сдаём."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "h09",
+          "excerpt": "В выходные и праздники час стоит 2200 рублей"
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q17",
+      "scope": "public",
+      "text": "Сколько стоит опоздать с возвратом на шесть часов?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "h10",
+          "excerpt": "За каждый начатый час просрочки берём 10 процентов дневной цены."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "h10",
+          "excerpt": "После пяти часов считаются полные сутки"
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q18",
+      "scope": "public",
+      "text": "Можно ли сдать каяк в другом пункте?",
+      "parts": [
+        {
+          "part_id": "p1",
+          "kind": "rule",
+          "document_id": "h10",
+          "excerpt": "Вернуть вещи можно в любом пункте города за 300 рублей."
+        },
+        {
+          "part_id": "p2",
+          "kind": "caveat",
+          "document_id": "h10",
+          "excerpt": "Каяки, лодки и прицепы принимает только пункт выдачи."
+        }
+      ]
+    }
+  ]
+}
