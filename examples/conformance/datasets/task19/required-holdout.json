@@ -1,0 +1,231 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_id": "ragy-fictional-ops-v1",
+  "split": "holdout",
+  "corpus_sha256": "0d2d66ea73e6aaa76c4ccfc6b8d132e5643746fee0209a04b838111bc6d295fa",
+  "split_sha256": "06eef67ae1b61a647bd40cf7984f54175f8a8454e5d37131baba6582d0c6cbcc",
+  "queries": [
+    {
+      "query_id": "holdout-q01",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d26",
+          "excerpt": "Raven deduplication window is 28 minutes",
+          "start": 0,
+          "end": 40
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q02",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d32",
+          "excerpt": "tulipctl park --retain-payload",
+          "start": 34,
+          "end": 64
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q03",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d22",
+          "excerpt": "quartzctl lease-health",
+          "start": 59,
+          "end": 81
+        },
+        {
+          "part_id": "p2",
+          "document_id": "d23",
+          "excerpt": "Escalation alias: runtime-duty",
+          "start": 69,
+          "end": 99
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q04",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d30",
+          "excerpt": "the receipt names the same snapshot generation",
+          "start": 83,
+          "end": 129
+        },
+        {
+          "part_id": "p2",
+          "document_id": "d31",
+          "excerpt": "opalctl receipt show",
+          "start": 39,
+          "end": 59
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q07",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d29",
+          "excerpt": "--retain-deletions",
+          "start": 85,
+          "end": 103
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q08",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d36",
+          "excerpt": "willowctl quarantine --retain-batch",
+          "start": 170,
+          "end": 205
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q09",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d21",
+          "excerpt": "kestrelctl drain --retain-leases",
+          "start": 31,
+          "end": 63
+        },
+        {
+          "part_id": "p2",
+          "document_id": "d25",
+          "excerpt": "kestrelctl drain --retain-leases",
+          "start": 31,
+          "end": 63
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q10",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d21",
+          "excerpt": "Drain does not revoke leases",
+          "start": 108,
+          "end": 136
+        },
+        {
+          "part_id": "p2",
+          "document_id": "d25",
+          "excerpt": "Drain does not revoke leases",
+          "start": 108,
+          "end": 136
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q11",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d28",
+          "excerpt": "Raven replay deduplication window is 55 minutes",
+          "start": 14,
+          "end": 61
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q12",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d21",
+          "excerpt": "Drain does not revoke leases",
+          "start": 108,
+          "end": 136
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q13",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d33",
+          "excerpt": "replay topic is red-replay",
+          "start": 20,
+          "end": 46
+        },
+        {
+          "part_id": "p2",
+          "document_id": "d33",
+          "excerpt": "alias red-event-duty",
+          "start": 85,
+          "end": 105
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q15",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d35",
+          "excerpt": "W42 означает несовпадение контрольной суммы",
+          "start": 14,
+          "end": 93
+        },
+        {
+          "part_id": "p2",
+          "document_id": "d35",
+          "excerpt": "opalctl receipt show",
+          "start": 157,
+          "end": 177
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q16",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d31",
+          "excerpt": "matched=true and the target snapshot generation",
+          "start": 81,
+          "end": 128
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q17",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d37",
+          "excerpt": "kestrel.drain.started",
+          "start": 141,
+          "end": 162
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q18",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d38",
+          "excerpt": "raven-replay",
+          "start": 135,
+          "end": 147
+        }
+      ]
+    }
+  ]
+}

@@ -20,6 +20,14 @@ import (
 )
 
 const maxRewriteTerms = 6
+
+// hybridProfile and assessedProfile complete the shipped recipe profiles. The
+// assessed profile applies the local assessor rule to one BM25 result.
+const (
+	hybridProfile   = "hybrid-rerank"
+	assessedProfile = "bm25-assessed"
+	minSharedTerms  = 2
+)
 const rerankerOutputOverhead = 64
 
 // task19Backend reuses the existing capture's call-counting pattern with BYOT metadata.
@@ -85,6 +93,26 @@ func task19Overlap(q, text string) int {
 	return score
 }
 
+// task19Overlaps is the shipped scripted assessor rule. Its threshold was chosen
+// for the English v1 dataset and is not a general sufficiency rule.
+func task19Overlaps(text string, docs []retrieval.Document[task19.Meta]) bool {
+	return slices.ContainsFunc(docs, func(d retrieval.Document[task19.Meta]) bool {
+		return task19Overlap(text, d.Content) >= minSharedTerms
+	})
+}
+
+// task19Admits keeps an insufficient result observable while the host sends nothing.
+func task19Admits(text string, docs []retrieval.Document[task19.Meta], row *task19.Row) bool {
+	sufficient := task19Overlaps(text, docs)
+	row.Sufficiency = &sufficient
+	if !sufficient {
+		for _, d := range docs[:min(task19.TopK, len(docs))] {
+			row.Retrieved = append(row.Retrieved, d.ID)
+		}
+	}
+	return sufficient
+}
+
 // Plans depend only on query text; never category, answerable flags or qrels.
 func task19Plan(text, profile string) []string {
 	terms := task19Terms(text)
@@ -105,7 +133,9 @@ func task19Plan(text, profile string) []string {
 
 func task19Run(ctx context.Context, c task19.Corpus, q task19.Query, profile string, _ int) (task19.Row, error) {
 	row := task19.Row{UsageKnown: true, BillingState: "no-provider-invoked; monetary-price-unavailable"}
+	started := time.Now()
 	read, index, e := task19.BM25(ctx, c, q)
+	row.Prepared(started)
 	if e != nil {
 		return row, e
 	}
@@ -115,19 +145,10 @@ func task19Run(ctx context.Context, c task19.Corpus, q task19.Query, profile str
 		Text:    q.Text,
 		Options: retrieval.RetrieveOptions{TopK: task19.CandidateLimit},
 	}
-	if profile == baselineProfile {
-		result, err := backend.Retrieve(ctx, request)
-		row.RetrievalCalls = backend.calls
-		row.DispatchCandidates = slices.Clone(backend.dispatch)
-		if err != nil {
-			return row, err
-		}
-		docs := result.Documents()
-		task19RememberCandidates(&row, docs)
-		err = task19.Pack(ctx, c, read, docs[:min(task19.TopK, len(docs))], &row)
-		return row, err
+	if profile == baselineProfile || profile == assessedProfile {
+		return task19Single(ctx, c, q, read, backend, request, profile == assessedProfile, row)
 	}
-	if profile == "hybrid-rerank" {
+	if profile == hybridProfile {
 		return task19Hybrid(ctx, c, q, read, backend, request, row)
 	}
 	config := recipe.Config[struct{}, retrieval.NoRequestMeta, task19.Meta]{
@@ -200,8 +221,34 @@ func task19Run(ctx context.Context, c task19.Corpus, q task19.Query, profile str
 		docs = append(docs, v.Document)
 	}
 	docs = docs[:min(task19.TopK, len(docs))]
-	e = task19.Pack(ctx, c, read, docs, &row)
+	e = task19.Pack(ctx, c, read, docs, q.Required, &row)
 	return row, e
+}
+
+// task19Single reads BM25 once and optionally assesses that same result.
+func task19Single(
+	ctx context.Context,
+	c task19.Corpus,
+	q task19.Query,
+	read access.Binding,
+	backend *task19Backend,
+	request retrieval.Query[struct{}],
+	assess bool,
+	row task19.Row,
+) (task19.Row, error) {
+	result, err := backend.Retrieve(ctx, request)
+	row.RetrievalCalls = backend.calls
+	row.DispatchCandidates = slices.Clone(backend.dispatch)
+	if err != nil {
+		return row, err
+	}
+	docs := result.Documents()
+	task19RememberCandidates(&row, docs)
+	if assess && !task19Admits(q.Text, docs, &row) {
+		return row, nil
+	}
+	err = task19.Pack(ctx, c, read, docs[:min(task19.TopK, len(docs))], q.Required, &row)
+	return row, err
 }
 
 // An explicit host reranker ranks actual RRF candidates by lexical overlap.
@@ -278,27 +325,45 @@ func task19Hybrid(
 	outputWire, _ := json.Marshal(scored)
 	row.LocalOutputUnits += uint64(len(outputWire))
 	ranked = ranked[:min(task19.TopK, len(ranked))]
-	e = task19.Pack(ctx, c, read, ranked, &row)
+	e = task19.Pack(ctx, c, read, ranked, q.Required, &row)
 	return row, e
 }
 
-func task19Command(corpusPath, splitPath, output string) error {
-	c, _, err := task19.Read(corpusPath, splitPath)
+func task19Command(corpusPath, splitPath, requiredPath, output string) error {
+	in, err := task19.Load(corpusPath, splitPath, requiredPath)
 	if err != nil {
 		return err
 	}
-	cleanup, _, err := task19.PrepareDenseTensor(context.Background(), c)
+	if _, err = task19.CheckFreeze(in); err != nil {
+		return err
+	}
+	cleanup, _, err := task19.PrepareDenseTensor(context.Background(), in.Corpus)
 	if err != nil {
 		return err
 	}
 	defer cleanup()
-	return task19.Execute(
-		corpusPath,
-		splitPath,
-		output,
-		[]string{baselineProfile, "hybrid-rerank", rewriteProfile, multiProfile, decompositionProfile},
-		task19Run,
-	)
+	return task19.Execute(task19.Options{
+		CorpusPath:   corpusPath,
+		SplitPath:    splitPath,
+		RequiredPath: requiredPath,
+		Output:       output,
+		Strategies: []string{
+			baselineProfile,
+			hybridProfile,
+			rewriteProfile,
+			multiProfile,
+			decompositionProfile,
+			assessedProfile,
+		},
+		Comparisons: []task19.Comparison{
+			{Candidate: hybridProfile, Baseline: baselineProfile, Rule: task19.RankingRule},
+			{Candidate: rewriteProfile, Baseline: baselineProfile, Rule: task19.RankingRule},
+			{Candidate: multiProfile, Baseline: baselineProfile, Rule: task19.RankingRule},
+			{Candidate: decompositionProfile, Baseline: baselineProfile, Rule: task19.RankingRule},
+			{Candidate: assessedProfile, Baseline: baselineProfile, Rule: task19.AbstentionRule},
+		},
+		Run: task19Run,
+	})
 }
 
 func task19Planner(
@@ -343,13 +408,7 @@ func task19Assessor(
 		}{in.Original.Text, in.Queries})
 		input := uint64(len(wire))
 		for _, query := range in.Queries {
-			admit := false
-			for _, d := range query.Documents {
-				if task19Overlap(in.Original.Text, d.Content) >= 2 {
-					admit = true
-				}
-			}
-			if admit {
+			if task19Overlaps(in.Original.Text, query.Documents) {
 				selected = append(selected, query.Index)
 			}
 		}

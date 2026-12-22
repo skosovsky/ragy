@@ -1,0 +1,293 @@
+{
+  "schema_version": "2.0.0",
+  "dataset_id": "ragy-fictional-clinic-v2",
+  "split": "calibration",
+  "queries": [
+    {
+      "id": "calibration-q01",
+      "case_id": "calibration-case01",
+      "category": "lookup",
+      "text": "Сколько стоит ЭКГ с расшифровкой?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "c02",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "calibration-q02",
+      "case_id": "calibration-case02",
+      "category": "lookup",
+      "text": "Где находится филиал Берёза?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "c06",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "calibration-q03",
+      "case_id": "calibration-case03",
+      "category": "exception",
+      "text": "Можно ли есть перед УЗИ брюшной полости при диабете?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k02",
+          "grade": 3
+        },
+        {
+          "document_id": "c03",
+          "grade": 1
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "calibration-q04",
+      "case_id": "calibration-case04",
+      "category": "exception",
+      "text": "Возвращается ли предоплата за КТ с контрастом?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k03",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "calibration-q05",
+      "case_id": "calibration-case05",
+      "category": "composite",
+      "text": "Сколько стоит справка для бассейна и какой анализ нужен?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "c11",
+          "grade": 3
+        },
+        {
+          "document_id": "k14",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "calibration-q06",
+      "case_id": "calibration-case06",
+      "category": "lookup",
+      "text": "Когда готов общий анализ крови?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "c07",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "calibration-q07",
+      "case_id": "calibration-case07",
+      "category": "exception",
+      "text": "Кто может привести ребёнка 10 лет вместо родителей?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k06",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "calibration-q08",
+      "case_id": "calibration-case08",
+      "category": "lookup",
+      "text": "Можно ли мыться с прибором Холтера?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k10",
+          "grade": 3
+        },
+        {
+          "document_id": "c12",
+          "grade": 1
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "calibration-q09",
+      "case_id": "calibration-case09",
+      "category": "exception",
+      "text": "Что будет при опоздании на процедуру с наркозом?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k07",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "calibration-q10",
+      "case_id": "calibration-case10",
+      "category": "composite",
+      "text": "Сколько стоит лечебный массаж спины и сколько действует направление врача?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "c08",
+          "grade": 3
+        },
+        {
+          "document_id": "k08",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "calibration-q11",
+      "case_id": "calibration-case11",
+      "category": "lookup",
+      "text": "За сколько дней заказывать переводчика жестового языка?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k21",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "calibration-q12",
+      "case_id": "calibration-case12",
+      "category": "limited_scope",
+      "text": "Кто оплачивает повторный приём сотрудников Синего завода?",
+      "scope": "blue",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k16",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "calibration-q13",
+      "case_id": "calibration-case13",
+      "category": "lookup",
+      "text": "Сколько стоит чистка зубов?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "c10",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "calibration-q14",
+      "case_id": "calibration-case14",
+      "category": "lookup",
+      "text": "Когда обновляется лист ожидания?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k18",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "calibration-q15",
+      "case_id": "calibration-case15",
+      "category": "no_answer",
+      "text": "Какой пароль от сервера клиники?",
+      "scope": "public",
+      "answerable": false,
+      "qrels": [],
+      "notes": ""
+    },
+    {
+      "id": "calibration-q16",
+      "case_id": "calibration-case16",
+      "category": "no_answer",
+      "text": "Сколько стоит пересадка волос?",
+      "scope": "public",
+      "answerable": false,
+      "qrels": [],
+      "notes": ""
+    },
+    {
+      "id": "calibration-q17",
+      "case_id": "calibration-case17",
+      "category": "no_answer",
+      "text": "Есть ли филиал в другом городе?",
+      "scope": "public",
+      "answerable": false,
+      "qrels": [],
+      "notes": ""
+    },
+    {
+      "id": "calibration-q18",
+      "case_id": "calibration-case18",
+      "category": "limited_scope",
+      "text": "В какой день проводят осмотр сотрудников Красного порта?",
+      "scope": "public",
+      "answerable": false,
+      "qrels": [],
+      "notes": "Закрытый документ red недоступен для public, ответа нет."
+    },
+    {
+      "id": "calibration-q19",
+      "case_id": "calibration-case19",
+      "category": "no_answer",
+      "text": "Как зовут главного врача клиники?",
+      "scope": "public",
+      "answerable": false,
+      "qrels": [],
+      "notes": ""
+    },
+    {
+      "id": "calibration-q20",
+      "case_id": "calibration-case20",
+      "category": "no_answer",
+      "text": "Делают ли в клинике рентген собакам?",
+      "scope": "public",
+      "answerable": false,
+      "qrels": [],
+      "notes": ""
+    }
+  ]
+}

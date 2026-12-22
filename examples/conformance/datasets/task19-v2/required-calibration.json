@@ -1,0 +1,198 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_id": "ragy-fictional-clinic-v2",
+  "split": "calibration",
+  "corpus_sha256": "41ec757c698c9107211882118d3bf7e5444064358f116ed2391cb0e2911f37ef",
+  "split_sha256": "dd70b4e6dbf2cbeaa947725f72cb19b83fc14e32e587b6b87e2836502df85eb8",
+  "queries": [
+    {
+      "query_id": "calibration-q01",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "c02",
+          "excerpt": "900 рублей",
+          "start": 46,
+          "end": 62
+        }
+      ]
+    },
+    {
+      "query_id": "calibration-q02",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "c06",
+          "excerpt": "улица Портовая, дом 3",
+          "start": 27,
+          "end": 64
+        }
+      ]
+    },
+    {
+      "query_id": "calibration-q03",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k02",
+          "excerpt": "не ешьте 8 часов",
+          "start": 62,
+          "end": 90
+        },
+        {
+          "part_id": "p2",
+          "document_id": "k02",
+          "excerpt": "пациентам с диабетом разрешён лёгкий завтрак",
+          "start": 114,
+          "end": 197
+        }
+      ]
+    },
+    {
+      "query_id": "calibration-q04",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k03",
+          "excerpt": "предоплата за КТ с контрастом не возвращается после заказа препарата",
+          "start": 111,
+          "end": 238
+        }
+      ]
+    },
+    {
+      "query_id": "calibration-q05",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "c11",
+          "excerpt": "700 рублей",
+          "start": 50,
+          "end": 66
+        },
+        {
+          "part_id": "p2",
+          "document_id": "k14",
+          "excerpt": "анализа на энтеробиоз",
+          "start": 78,
+          "end": 118
+        }
+      ]
+    },
+    {
+      "query_id": "calibration-q06",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "c07",
+          "excerpt": "Результат готов на следующий день",
+          "start": 64,
+          "end": 126
+        }
+      ]
+    },
+    {
+      "query_id": "calibration-q07",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k06",
+          "excerpt": "Бабушке нужна письменная доверенность",
+          "start": 108,
+          "end": 179
+        }
+      ]
+    },
+    {
+      "query_id": "calibration-q08",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k10",
+          "excerpt": "нельзя принимать душ",
+          "start": 35,
+          "end": 73
+        }
+      ]
+    },
+    {
+      "query_id": "calibration-q09",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k07",
+          "excerpt": "на процедуры с наркозом опоздавших не принимают, запись отменяется",
+          "start": 104,
+          "end": 227
+        }
+      ]
+    },
+    {
+      "query_id": "calibration-q10",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "c08",
+          "excerpt": "1900 рублей",
+          "start": 52,
+          "end": 69
+        },
+        {
+          "part_id": "p2",
+          "document_id": "k08",
+          "excerpt": "Направление врача действует 60 дней",
+          "start": 119,
+          "end": 183
+        }
+      ]
+    },
+    {
+      "query_id": "calibration-q11",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k21",
+          "excerpt": "за три дня",
+          "start": 74,
+          "end": 92
+        }
+      ]
+    },
+    {
+      "query_id": "calibration-q12",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k16",
+          "excerpt": "повторный приём оплачивает сам сотрудник",
+          "start": 131,
+          "end": 207
+        }
+      ]
+    },
+    {
+      "query_id": "calibration-q13",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "c10",
+          "excerpt": "3300 рублей",
+          "start": 68,
+          "end": 85
+        }
+      ]
+    },
+    {
+      "query_id": "calibration-q14",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k18",
+          "excerpt": "лист ожидания обновляется в 7 утра",
+          "start": 145,
+          "end": 207
+        }
+      ]
+    }
+  ]
+}

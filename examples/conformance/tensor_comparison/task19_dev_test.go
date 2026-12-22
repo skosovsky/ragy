@@ -12,10 +12,15 @@ import (
 
 func TestTask19DevelopmentExecutionPolicy(t *testing.T) {
 	// Arrange: only development corpus/query input, never holdout labels.
-	c, s, err := task19.Read("../datasets/task19/corpus.json", "../datasets/task19/dev.json")
+	in, err := task19.Load(
+		"../datasets/task19/corpus.json",
+		"../datasets/task19/dev.json",
+		"../datasets/task19/required-dev.json",
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
+	c, s := in.Corpus, in.Split
 	cleanup, _, err := task19.PrepareDenseTensor(context.Background(), c)
 	if err != nil {
 		t.Fatal(err)

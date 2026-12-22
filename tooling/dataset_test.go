@@ -49,6 +49,145 @@ func TestConformanceDataset(t *testing.T) {
 	}
 }
 
+type requiredFile struct {
+	SplitSHA256  string `json:"split_sha256"`
+	CorpusSHA256 string `json:"corpus_sha256"`
+	Queries      []struct {
+		QueryID string `json:"query_id"`
+		Parts   []struct {
+			PartID     string `json:"part_id"`
+			DocumentID string `json:"document_id"`
+			Excerpt    string `json:"excerpt"`
+			Start      int    `json:"start"`
+			End        int    `json:"end"`
+		} `json:"parts"`
+	} `json:"queries"`
+}
+
+// Mandatory parts have their own schema, manifest and hashes. The v1 relevance
+// files keep the digests checked by TestConformanceDataset.
+func TestRequiredPartsDataset(t *testing.T) {
+	root := filepath.Join(repoRoot(t), "examples/conformance/datasets")
+	schema, err := jsonschema.NewCompiler().Compile(filepath.Join(root, "required.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		dir, split, manifest string
+		queries              int
+	}{
+		{"task19", "dev", "required-manifest.json", 15},
+		{"task19", "holdout", "required-manifest.json", 15},
+		{"task19-v2", "calibration", "manifest.json", 14},
+		{"task19-v2", "holdout", "manifest.json", 17},
+	} {
+		t.Run(tc.dir+"/"+tc.split, func(t *testing.T) {
+			// Arrange.
+			base := filepath.Join(root, tc.dir)
+			name := "required-" + tc.split + ".json"
+			data := read(t, filepath.Join(base, name))
+			// Act.
+			err := schema.Validate(decode(t, data))
+			// Assert.
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkManifest(t, base, tc.manifest, name)
+			var required requiredFile
+			if err := json.Unmarshal(data, &required); err != nil {
+				t.Fatal(err)
+			}
+			if required.CorpusSHA256 != fileDigest(t, filepath.Join(base, "corpus.json")) ||
+				required.SplitSHA256 != fileDigest(t, filepath.Join(base, tc.split+".json")) {
+				t.Fatal("annotation describes different inputs")
+			}
+			if len(required.Queries) != tc.queries {
+				t.Fatalf("queries=%d", len(required.Queries))
+			}
+			validateRequired(t, base, tc.split, required)
+		})
+	}
+}
+
+func TestClinicDataset(t *testing.T) {
+	// Arrange.
+	base := filepath.Join(repoRoot(t), "examples/conformance/datasets/task19-v2")
+	schema, err := jsonschema.NewCompiler().Compile(filepath.Join(base, "schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	corpus := decode(t, read(t, filepath.Join(base, "corpus.json"))).(map[string]any)
+	// Act / Assert.
+	if err := schema.Validate(corpus); err != nil {
+		t.Fatal(err)
+	}
+	docs := indexDocuments(t, corpus["documents"].([]any))
+	seen := map[string]bool{}
+	for _, split := range []string{"calibration", "holdout"} {
+		value := decode(t, read(t, filepath.Join(base, split+".json"))).(map[string]any)
+		if err := schema.Validate(value); err != nil {
+			t.Fatal(err)
+		}
+		validateQueries(t, split, value, docs, seen)
+	}
+	checkManifest(t, base, "manifest.json", "corpus.json", "calibration.json", "holdout.json", "schema.json")
+}
+
+func fileDigest(t *testing.T, path string) string {
+	t.Helper()
+	return fmt.Sprintf("%x", sha256.Sum256(read(t, path)))
+}
+
+func checkManifest(t *testing.T, base, manifestName string, names ...string) {
+	t.Helper()
+	var manifest struct {
+		SHA256 map[string]string `json:"sha256"`
+	}
+	if err := json.Unmarshal(read(t, filepath.Join(base, manifestName)), &manifest); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range names {
+		if fileDigest(t, filepath.Join(base, name)) != manifest.SHA256[name] {
+			t.Fatalf("digest changed: %s", name)
+		}
+	}
+}
+
+// Every answerable question names at least one part of a labeled current document.
+func validateRequired(t *testing.T, base, split string, required requiredFile) {
+	t.Helper()
+	texts := map[string]string{}
+	for _, d := range decode(t, read(t, filepath.Join(base, "corpus.json"))).(map[string]any)["documents"].([]any) {
+		row := d.(map[string]any)
+		texts[row["id"].(string)] = row["text"].(string)
+	}
+	labels := map[string]map[string]bool{}
+	for _, q := range decode(t, read(t, filepath.Join(base, split+".json"))).(map[string]any)["queries"].([]any) {
+		row := q.(map[string]any)
+		for _, r := range row["qrels"].([]any) {
+			id := row["id"].(string)
+			if labels[id] == nil {
+				labels[id] = map[string]bool{}
+			}
+			labels[id][r.(map[string]any)["document_id"].(string)] = true
+		}
+	}
+	if len(labels) != len(required.Queries) {
+		t.Fatal("answerable question without mandatory parts")
+	}
+	seen := map[string]bool{}
+	for _, q := range required.Queries {
+		for _, p := range q.Parts {
+			key, text := q.QueryID+"\x00"+p.PartID, texts[p.DocumentID]
+			if seen[key] || !labels[q.QueryID][p.DocumentID] || p.End > len(text) || p.Start >= p.End ||
+				text[p.Start:p.End] != p.Excerpt {
+				t.Fatalf("invalid part %s/%s", q.QueryID, p.PartID)
+			}
+			seen[key] = true
+		}
+	}
+}
+
 func indexDocuments(t *testing.T, rows []any) map[string]map[string]any {
 	t.Helper()
 	if len(rows) < 30 {
@@ -84,6 +223,22 @@ func validateSplit(
 	seen map[string]bool,
 ) {
 	t.Helper()
+	categories := validateQueries(t, split, value, docs, seen)
+	for _, category := range []string{"lookup", "multihop", "no_answer", "harmful_rewrite", "duplicates", "conflicting_stale", "limited_scope", "multilingual", "malicious_instructions"} {
+		if categories[category] < 2 {
+			t.Fatalf("category %s reduced", category)
+		}
+	}
+}
+
+func validateQueries(
+	t *testing.T,
+	split string,
+	value map[string]any,
+	docs map[string]map[string]any,
+	seen map[string]bool,
+) map[string]int {
+	t.Helper()
 	categories := map[string]int{}
 	for _, q := range value["queries"].([]any) {
 		row := q.(map[string]any)
@@ -98,11 +253,7 @@ func validateSplit(
 		categories[row["category"].(string)]++
 		validateGold(t, row, docs)
 	}
-	for _, category := range []string{"lookup", "multihop", "no_answer", "harmful_rewrite", "duplicates", "conflicting_stale", "limited_scope", "multilingual", "malicious_instructions"} {
-		if categories[category] < 2 {
-			t.Fatalf("category %s reduced", category)
-		}
-	}
+	return categories
 }
 
 func validateGold(t *testing.T, row map[string]any, docs map[string]map[string]any) {

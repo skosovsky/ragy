@@ -113,6 +113,7 @@ func main() {
 	task19Corpus := flag.String("task19-corpus", "", "TASK19 versioned corpus")
 	task19Split := flag.String("task19-split", "", "TASK19 split")
 	task19Output := flag.String("task19-output", "", "TASK19 report")
+	task19Required := flag.String("task19-required", "", "TASK19 mandatory parts annotation for the split")
 	input := flag.String("input", "", "captured JSON observations")
 	output := flag.String("output", "", "report path (stdout when empty)")
 	executor := flag.String("executor", "http", "live model executor: http or codex")
@@ -137,7 +138,7 @@ func main() {
 	)
 	flag.Parse()
 	if *task19Corpus != "" {
-		if err := task19Command(*task19Corpus, *task19Split, *task19Output); err != nil {
+		if err := task19Command(*task19Corpus, *task19Split, *task19Required, *task19Output); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}

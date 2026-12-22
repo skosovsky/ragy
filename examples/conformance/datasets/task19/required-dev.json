@@ -1,0 +1,231 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_id": "ragy-fictional-ops-v1",
+  "split": "dev",
+  "corpus_sha256": "0d2d66ea73e6aaa76c4ccfc6b8d132e5643746fee0209a04b838111bc6d295fa",
+  "split_sha256": "b91349406bd152fafbccde11901703c4ca7e98aabcf3c90803c6ef5707005bd8",
+  "queries": [
+    {
+      "query_id": "dev-q01",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d06",
+          "excerpt": "Beacon health probe timeout is 1700 milliseconds",
+          "start": 0,
+          "end": 48
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q02",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d09",
+          "excerpt": "Cedar negative cache entries expire after 45 seconds",
+          "start": 0,
+          "end": 52
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q03",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d02",
+          "excerpt": "Atlas checkpoint belongs to ledger partition",
+          "start": 0,
+          "end": 44
+        },
+        {
+          "part_id": "p2",
+          "document_id": "d05",
+          "excerpt": "owned by the Stream Reliability rotation. Escalation alias: stream-duty",
+          "start": 32,
+          "end": 103
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q04",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d11",
+          "excerpt": "The gate opens after the publisher acknowledges the replacement generation",
+          "start": 76,
+          "end": 150
+        },
+        {
+          "part_id": "p2",
+          "document_id": "d12",
+          "excerpt": "lanternctl generation-status",
+          "start": 55,
+          "end": 83
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q07",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d01",
+          "excerpt": "atlasctl rollback --preserve-offsets",
+          "start": 61,
+          "end": 97
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q08",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d13",
+          "excerpt": "orchidctl queue pause",
+          "start": 35,
+          "end": 56
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q09",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d01",
+          "excerpt": "atlasctl rollback --preserve-offsets",
+          "start": 61,
+          "end": 97
+        },
+        {
+          "part_id": "p2",
+          "document_id": "d04",
+          "excerpt": "atlasctl rollback --preserve-offsets",
+          "start": 61,
+          "end": 97
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q10",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d01",
+          "excerpt": "set release track to stable",
+          "start": 23,
+          "end": 50
+        },
+        {
+          "part_id": "p2",
+          "document_id": "d04",
+          "excerpt": "set release track to stable",
+          "start": 23,
+          "end": 50
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q11",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d08",
+          "excerpt": "Beacon canary readiness timeout is 2400 milliseconds",
+          "start": 15,
+          "end": 67
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q12",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d01",
+          "excerpt": "Do not reset the checkpoint",
+          "start": 142,
+          "end": 169
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q13",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d14",
+          "excerpt": "bucket name is blue-archive",
+          "start": 29,
+          "end": 56
+        },
+        {
+          "part_id": "p2",
+          "document_id": "d14",
+          "excerpt": "Blue Storage Operations, alias blue-storage-duty",
+          "start": 92,
+          "end": 140
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q15",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d16",
+          "excerpt": "E17 означает переполнение локального буфера",
+          "start": 36,
+          "end": 115
+        },
+        {
+          "part_id": "p2",
+          "document_id": "d16",
+          "excerpt": "уменьшите batch-size до 32",
+          "start": 132,
+          "end": 169
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q16",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d17",
+          "excerpt": "mossctl drain --finish-buffer",
+          "start": 157,
+          "end": 186
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q17",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d18",
+          "excerpt": "Atlas audit log is stored in the atlas-audit stream",
+          "start": 123,
+          "end": 174
+        }
+      ]
+    },
+    {
+      "query_id": "dev-q18",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "d19",
+          "excerpt": "Cedar rebuild trace tag is cedar-rebuild",
+          "start": 91,
+          "end": 131
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "schema_version": "2.0.0",
+  "dataset_id": "ragy-fictional-clinic-v2",
+  "authored_at_utc": "2026-12-22T13:45:35Z",
+  "author_scope": "Dataset and strategies share one author. The split was written and hashed before strategy code and before any run.",
+  "publication_protocol": "calibration selects parameters. holdout runs once per freeze manifest; after its results are read it is diagnostic for later tuning.",
+  "source_provenance": "Invented clinic facts in Russian. No external or generated source, no patient data.",
+  "documents": 40,
+  "splits": {
+    "calibration": {
+      "queries": 20,
+      "answerable": 14,
+      "no_answer": 6
+    },
+    "holdout": {
+      "queries": 24,
+      "answerable": 17,
+      "no_answer": 7
+    }
+  },
+  "sha256": {
+    "corpus.json": "41ec757c698c9107211882118d3bf7e5444064358f116ed2391cb0e2911f37ef",
+    "calibration.json": "dd70b4e6dbf2cbeaa947725f72cb19b83fc14e32e587b6b87e2836502df85eb8",
+    "holdout.json": "832d8a54de2a4114018958fe424f4428ac1cc28515dacca1d1f59353e106fc67",
+    "required-calibration.json": "fb55a4efb17c0622f6c5128148a409621601c2295ccd7f142ea7e032b7fb4d42",
+    "required-holdout.json": "7d3cc33427687e766f6dc4643b749a65a0572e0ac9deaa94555b8b739b802c41",
+    "schema.json": "0a662dfa7deef111cc8f357ebcc5fbc0364a7da7b50728f1a3d825168145a8ae"
+  }
+}

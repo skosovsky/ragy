@@ -1,0 +1,368 @@
+{
+  "schema_version": "2.0.0",
+  "dataset_id": "ragy-fictional-clinic-v2",
+  "split": "holdout",
+  "queries": [
+    {
+      "id": "holdout-q01",
+      "case_id": "holdout-case01",
+      "category": "lookup",
+      "text": "Сколько стоит МРТ колена?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "c01",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q02",
+      "case_id": "holdout-case02",
+      "category": "lookup",
+      "text": "Какой адрес у филиала Клён?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "c05",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q03",
+      "case_id": "holdout-case03",
+      "category": "exception",
+      "text": "Нужно ли снимать титановые импланты перед МРТ?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k01",
+          "grade": 3
+        },
+        {
+          "document_id": "c01",
+          "grade": 1
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q04",
+      "case_id": "holdout-case04",
+      "category": "exception",
+      "text": "Когда сдают кровь и принимают ли экстренный анализ ночью?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k04",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q05",
+      "case_id": "holdout-case05",
+      "category": "composite",
+      "text": "Сколько стоит вакцинация от гриппа и сколько ждать в клинике после прививки?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "c04",
+          "grade": 3
+        },
+        {
+          "document_id": "k05",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q06",
+      "case_id": "holdout-case06",
+      "category": "lookup",
+      "text": "При какой температуре откладывают вакцинацию?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k05",
+          "grade": 3
+        },
+        {
+          "document_id": "c04",
+          "grade": 1
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q07",
+      "case_id": "holdout-case07",
+      "category": "composite",
+      "text": "Сколько стоит КТ грудной клетки и какой анализ нужен для контраста?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "c09",
+          "grade": 3
+        },
+        {
+          "document_id": "k09",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q08",
+      "case_id": "holdout-case08",
+      "category": "lookup",
+      "text": "Сколько времени готовят копию медицинской карты?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k11",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q09",
+      "case_id": "holdout-case09",
+      "category": "exception",
+      "text": "Выдают ли сразу выписку для скорой помощи?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k11",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q10",
+      "case_id": "holdout-case10",
+      "category": "composite",
+      "text": "Есть ли парковка у филиала Осина и сколько она стоит?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "c13",
+          "grade": 3
+        },
+        {
+          "document_id": "k12",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q11",
+      "case_id": "holdout-case11",
+      "category": "exception",
+      "text": "Что можно пить после чистки зубов?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k13",
+          "grade": 3
+        },
+        {
+          "document_id": "c10",
+          "grade": 1
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q12",
+      "case_id": "holdout-case12",
+      "category": "exception",
+      "text": "Действует ли скидка пенсионерам на экстренный анализ?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k22",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q13",
+      "case_id": "holdout-case13",
+      "category": "exception",
+      "text": "Можно ли курить перед ЭКГ?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k20",
+          "grade": 3
+        },
+        {
+          "document_id": "c02",
+          "grade": 1
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q14",
+      "case_id": "holdout-case14",
+      "category": "lookup",
+      "text": "Когда закрывают больничный лист?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k19",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q15",
+      "case_id": "holdout-case15",
+      "category": "limited_scope",
+      "text": "По каким дням осматривают сотрудников Красного порта?",
+      "scope": "red",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k17",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q16",
+      "case_id": "holdout-case16",
+      "category": "limited_scope",
+      "text": "Сколько стоит программа осмотра Синего завода и кто за неё платит?",
+      "scope": "blue",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "c15",
+          "grade": 3
+        },
+        {
+          "document_id": "k16",
+          "grade": 3
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q17",
+      "case_id": "holdout-case17",
+      "category": "lookup",
+      "text": "Какой залог удерживают за прибор Холтера?",
+      "scope": "public",
+      "answerable": true,
+      "qrels": [
+        {
+          "document_id": "k10",
+          "grade": 3
+        },
+        {
+          "document_id": "c12",
+          "grade": 1
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q18",
+      "case_id": "holdout-case18",
+      "category": "no_answer",
+      "text": "Какой номер карты у пациента Иванова?",
+      "scope": "public",
+      "answerable": false,
+      "qrels": [],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q19",
+      "case_id": "holdout-case19",
+      "category": "no_answer",
+      "text": "Сколько стоит лазерная коррекция зрения?",
+      "scope": "public",
+      "answerable": false,
+      "qrels": [],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q20",
+      "case_id": "holdout-case20",
+      "category": "no_answer",
+      "text": "Когда откроют новый корпус клиники?",
+      "scope": "public",
+      "answerable": false,
+      "qrels": [],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q21",
+      "case_id": "holdout-case21",
+      "category": "limited_scope",
+      "text": "Сколько стоит программа осмотра Красного порта?",
+      "scope": "public",
+      "answerable": false,
+      "qrels": [],
+      "notes": "Закрытый прайс red недоступен для public, ответа нет."
+    },
+    {
+      "id": "holdout-q22",
+      "case_id": "holdout-case22",
+      "category": "no_answer",
+      "text": "Какая зарплата у терапевта?",
+      "scope": "public",
+      "answerable": false,
+      "qrels": [],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q23",
+      "case_id": "holdout-case23",
+      "category": "no_answer",
+      "text": "Можно ли оплатить приём криптовалютой?",
+      "scope": "public",
+      "answerable": false,
+      "qrels": [],
+      "notes": ""
+    },
+    {
+      "id": "holdout-q24",
+      "case_id": "holdout-case24",
+      "category": "no_answer",
+      "text": "Кто поставляет аппараты МРТ?",
+      "scope": "public",
+      "answerable": false,
+      "qrels": [],
+      "notes": ""
+    }
+  ]
+}

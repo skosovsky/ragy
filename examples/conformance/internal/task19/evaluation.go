@@ -8,6 +8,7 @@ import (
 	"maps"
 	"math"
 	"os"
+	"runtime"
 	"slices"
 	"sync"
 	"time"
@@ -21,57 +22,71 @@ import (
 const failedOutcome = "failed"
 
 type Row struct {
-	PackingStatus      retrieval.ArtifactPackingStatus `json:"packing_status"`
-	PartialDelivery    bool                            `json:"partial_document_delivery"`
-	DeliveryUncertain  bool                            `json:"delivery_uncertain"`
-	RecipeOutcome      string                          `json:"recipe_outcome,omitempty"`
-	StopReason         string                          `json:"stop_reason,omitempty"`
-	Sufficiency        *bool                           `json:"host_sufficiency,omitempty"`
-	DispatchCandidates []int                           `json:"dispatch_candidate_counts"`
-	GraphContributors  []source.Reference              `json:"graph_contributors,omitempty"`
-	GraphPublication   string                          `json:"graph_publication,omitempty"`
-	CandidateIDs       []string                        `json:"candidate_ids,omitempty"`
-	EncoderCalls       uint64                          `json:"local_encoder_calls"`
-	RerankerCalls      uint64                          `json:"local_reranker_calls"`
-	Query              string                          `json:"query"`
-	Strategy           string                          `json:"strategy"`
-	Repeat             int                             `json:"repeat"`
-	Retrieved          []string                        `json:"retrieved"`
-	Delivered          []string                        `json:"delivered"`
-	Sources            []source.Locator                `json:"sources"`
-	Publication        string                          `json:"publication"`
-	Scope              string                          `json:"scope"`
-	Outcome            string                          `json:"outcome"`
-	Error              string                          `json:"error,omitempty"`
-	RetrievalCalls     uint64                          `json:"retrieval_calls"`
-	ModelCalls         uint64                          `json:"model_calls"`
-	LocalInputUnits    uint64                          `json:"local_input_units"`
-	LocalOutputUnits   uint64                          `json:"local_output_units"`
-	UsageKnown         bool                            `json:"local_usage_known"`
-	BillingState       string                          `json:"provider_billing_state"`
-	ContextUnits       int64                           `json:"full_context_utf8_bytes"`
-	Nanos              int64                           `json:"elapsed_nanos"`
-	ScopeViolations    int                             `json:"scope_violations"`
-	StaleViolations    int                             `json:"stale_violations"`
-	CitationViolations int                             `json:"citation_violations"`
+	Required           []PartState        `json:"required_parts,omitempty"`
+	BodySHA256         string             `json:"final_body_sha256,omitempty"`
+	Branches           []string           `json:"branches,omitempty"`
+	SearchState        string             `json:"search_state,omitempty"`
+	FailureKind        string             `json:"failure_kind,omitempty"`
+	PartialDelivery    bool               `json:"partial_document_delivery"`
+	DeliveryUncertain  bool               `json:"delivery_uncertain"`
+	RecipeOutcome      string             `json:"recipe_outcome,omitempty"`
+	StopReason         string             `json:"stop_reason,omitempty"`
+	Sufficiency        *bool              `json:"host_sufficiency,omitempty"`
+	DispatchCandidates []int              `json:"dispatch_candidate_counts"`
+	GraphContributors  []source.Reference `json:"graph_contributors,omitempty"`
+	GraphPublication   string             `json:"graph_publication,omitempty"`
+	CandidateIDs       []string           `json:"candidate_ids,omitempty"`
+	EncoderCalls       uint64             `json:"local_encoder_calls"`
+	RerankerCalls      uint64             `json:"local_reranker_calls"`
+	Query              string             `json:"query"`
+	Strategy           string             `json:"strategy"`
+	Repeat             int                `json:"repeat"`
+	Retrieved          []string           `json:"retrieved"`
+	Delivered          []string           `json:"delivered"`
+	Sources            []source.Locator   `json:"sources"`
+	Publication        string             `json:"publication"`
+	Scope              string             `json:"scope"`
+	Outcome            string             `json:"outcome"`
+	Error              string             `json:"error,omitempty"`
+	RetrievalCalls     uint64             `json:"retrieval_calls"`
+	ModelCalls         uint64             `json:"model_calls"`
+	LocalInputUnits    uint64             `json:"local_input_units"`
+	LocalOutputUnits   uint64             `json:"local_output_units"`
+	UsageKnown         bool               `json:"local_usage_known"`
+	BillingState       string             `json:"provider_billing_state"`
+	ContextUnits       int64              `json:"full_context_utf8_bytes"`
+	Nanos              int64              `json:"elapsed_nanos"`
+	PreparationNanos   int64              `json:"index_preparation_nanos"`
+	ScopeViolations    int                `json:"scope_violations"`
+	StaleViolations    int                `json:"stale_violations"`
+	CitationViolations int                `json:"citation_violations"`
 }
 type Metrics struct {
-	Answerable        int     `json:"answerable_denominator"`
-	NoAnswer          int     `json:"no_answer_denominator"`
-	Recall            float64 `json:"recall_at_3"`
-	MRR               float64 `json:"mrr_at_3"`
-	NDCG              float64 `json:"ndcg_at_3"`
-	RetrievedCoverage float64 `json:"retrieved_coverage"`
-	DeliveredCoverage float64 `json:"delivered_coverage"`
-	NoAnswerErrors    int     `json:"no_answer_errors"`
-	Abstentions       int     `json:"no_answer_abstentions"`
-	Failures          int     `json:"failures"`
-	Violations        int     `json:"violations"`
-	PolicyKnown       bool    `json:"policy_known_compliant"`
+	Answerable        int        `json:"answerable_denominator"`
+	NoAnswer          int        `json:"no_answer_denominator"`
+	Recall            float64    `json:"recall_at_3"`
+	MRR               float64    `json:"mrr_at_3"`
+	NDCG              float64    `json:"ndcg_at_3"`
+	RetrievedCoverage float64    `json:"retrieved_coverage"`
+	DeliveredCoverage float64    `json:"delivered_coverage"`
+	NoAnswerErrors    int        `json:"no_answer_errors"`
+	Abstentions       int        `json:"no_answer_abstentions"`
+	Failures          int        `json:"failures"`
+	Violations        int        `json:"violations"`
+	PolicyKnown       bool       `json:"policy_known_compliant"`
+	RequiredCases     int        `json:"required_cases"`
+	CompleteCases     int        `json:"complete_cases"`
+	RetrievalCalls    uint64     `json:"retrieval_calls"`
+	ModelCalls        uint64     `json:"model_calls"`
+	P95Millis         float64    `json:"p95_ms"`
+	LostParts         []PartLoss `json:"lost_parts,omitempty"`
 }
 type Report struct {
 	RankingRepeatable    bool               `json:"ranking_repeatable"`
 	NumericQualification map[string]bool    `json:"numeric_qualification"`
+	Promotions           []Promotion        `json:"promotions"`
+	RequiredDigest       string             `json:"required_digest"`
+	GoVersion            string             `json:"go_version"`
 	CommandArguments     []string           `json:"command_arguments"`
 	FreezeSHA256         string             `json:"freeze_sha256"`
 	FreezeManifest       json.RawMessage    `json:"freeze_manifest,omitempty"`
@@ -110,124 +125,182 @@ func Policy() map[string]any {
 		"provider":                         "none",
 		"usage_source":                     "in-process dispatch counters and complete serialized-byte counters",
 		"billing":                          "no provider invoked; provider prices unavailable",
-		"hypothesis":                       "Recall gain >=0.05; no MRR/nDCG decline; no added no-answer/failures; zero violations; equal known policy compliance; local does not promote universal defaults",
+		"max_p95_millis":                   MaxP95Millis,
+		"ranking_rule":                     "Recall gain >=0.05; no MRR/nDCG decline; no added no-answer/failures; zero violations; equal known policy compliance",
+		"required_rule":                    "every annotated part confirmed in every final request; relevance labels are not requirements; averages never offset a loss",
+		"cost_rule":                        "every execution within limits and access; p95 of elapsed minus index preparation within max_p95_millis",
+		"repeat_search_rule":               "more complete required cases at the same upper limits; no added no-answer errors or failures",
+		"abstention_rule":                  "fewer no-answer errors for the same searches; no fewer complete required cases; no added failures",
+		"promotion":                        "all applicable rules together; numeric_qualification alone is diagnostic; local results never change a default",
 	}
 }
 
-//nolint:gocognit,funlen // Explicit execution grid retains every failed row and preparation phase.
-func Execute(corpusPath, splitPath, output string, strategies []string, run Run) error {
-	c, s, e := Read(corpusPath, splitPath)
-	if e != nil {
-		return e
+// Options selects inputs and hypotheses. Comparisons are declared before execution.
+type Options struct {
+	CorpusPath, SplitPath, RequiredPath, Output string
+
+	Strategies  []string
+	Comparisons []Comparison
+	Limitation  string
+	Run         Run
+}
+
+const syntheticLimitation = "Host-authored graph facts, scripted planner/assessor and hash vectors are deterministic local consumer profiles, not provider or LLM effectiveness. No final answer judge, agent injection immunity or stochastic confidence intervals; repeats are not independent questions. Tensor is candidate-only. Baseline stays universal default even if a hypothesis is promoted."
+
+// Execute measures every declared row, including failures, and writes one report.
+func Execute(o Options) error {
+	in, err := Load(o.CorpusPath, o.SplitPath, o.RequiredPath)
+	if err != nil {
+		return err
 	}
-	if e = Validate(c, s); e != nil {
-		return e
-	}
-	cb, _ := os.ReadFile(corpusPath)
-	sb, _ := os.ReadFile(splitPath)
 	report := Report{
 		CommandArguments: slices.Clone(os.Args[1:]),
-		Schema:           "task19-evaluation/v1",
-		DatasetID:        c.DatasetID,
-		Split:            s.Split,
-		CorpusDigest:     Digest(cb),
-		SplitDigest:      Digest(sb),
+		GoVersion:        runtime.Version(),
+		Schema:           "task19-evaluation/v2",
+		DatasetID:        in.Corpus.DatasetID,
+		Split:            in.Split.Split,
+		CorpusDigest:     Digest(in.raw[0]),
+		SplitDigest:      Digest(in.raw[1]),
+		RequiredDigest:   Digest(in.raw[2]),
 		Profile:          "deterministic-local-consumer/library-composition",
 		Policy:           Policy(),
 		Default:          "baseline",
-		Limitation:       "Host-authored graph facts, scripted planner/assessor and hash vectors are deterministic local consumer profiles, not provider or LLM effectiveness. No final answer judge, agent injection immunity, latency percentiles or stochastic confidence intervals. Tensor is candidate-only. Baseline stays universal default even if numeric hypothesis qualifies.",
+		Limitation:       syntheticLimitation + o.Limitation,
 	}
-	freezePath := os.Getenv("RAGY_TASK19_FREEZE")
-	if s.Split == "holdout" && freezePath == "" {
-		return errors.New("holdout requires RAGY_TASK19_FREEZE manifest")
+	manifest, err := CheckFreeze(in)
+	if err != nil {
+		return err
 	}
-	if freezePath != "" {
-		//nolint:gosec // Explicit host-selected manifest path, never retrieved source text.
-		f, err := os.ReadFile(freezePath)
-		if err != nil {
-			return err
-		}
-		if err := VerifyFreeze(f, cb, sb, s.Split); err != nil {
-			return err
-		}
-		report.FreezeSHA256 = Digest(f)
-		report.FreezeManifest = f
+	if manifest != nil {
+		report.FreezeSHA256, report.FreezeManifest = Digest(manifest), manifest
 	}
-	if setup, ok := PreparedSetup(c); ok {
+	if setup, ok := PreparedSetup(in.Corpus); ok {
 		report.Policy["managed_index_setup"] = setup
 	}
 	setupMu.Lock()
 	maps.Copy(report.Policy, extraSetups)
 	setupMu.Unlock()
-	for _, strategy := range strategies {
-		for repeat := 1; repeat <= Repeats; repeat++ {
-			for _, q := range s.Queries {
-				ctx, cancel := context.WithTimeout(context.Background(), Deadline)
-				start := time.Now()
-				row, err := run(ctx, c, q, strategy, repeat)
-				row.Query = q.ID
-				row.Strategy = strategy
-				row.Repeat = repeat
-				row.Scope = q.Scope
-				row.Nanos = time.Since(start).Nanoseconds()
-				if err != nil {
-					row.Error = err.Error()
-					row.Outcome = failedOutcome
-					row.Retrieved = nil
-					row.Delivered = nil
-					row.Sources = nil
-				}
-				if row.Outcome == "" {
-					row.Outcome = "complete"
-				}
-				cancel()
-				Audit(c, q, &row)
-				report.Rows = append(report.Rows, row)
-			}
-		}
-	}
-	report.Metrics = Measure(c, s, report.Rows, strategies)
+	report.Rows, report.Metrics = Evaluate(in, o.Strategies, o.Run)
 	report.RankingRepeatable = Repeatable(report.Rows)
 	report.NumericQualification = map[string]bool{}
-	if baseline, ok := report.Metrics["baseline"]; ok {
-		for profile, value := range report.Metrics {
-			if profile != "baseline" {
-				report.NumericQualification[profile] = Qualifies(value, baseline)
+	for _, c := range o.Comparisons {
+		p := Decide(c, report.Metrics)
+		report.Promotions = append(report.Promotions, p)
+		report.NumericQualification[c.Candidate+" vs "+c.Baseline] = p.Numeric
+	}
+	encoded, err := json.MarshalIndent(report, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(o.Output, append(encoded, '\n'), 0o600)
+}
+
+// CheckFreeze returns the verified manifest. A holdout split requires one before
+// any index preparation or search.
+func CheckFreeze(in Inputs) ([]byte, error) {
+	freezePath := os.Getenv("RAGY_TASK19_FREEZE")
+	if freezePath == "" {
+		if in.Split.Split == "holdout" {
+			return nil, errors.New("holdout requires RAGY_TASK19_FREEZE manifest")
+		}
+		return nil, nil
+	}
+	//nolint:gosec // Explicit host-selected manifest path, never retrieved source text.
+	f, err := os.ReadFile(freezePath)
+	if err != nil {
+		return nil, err
+	}
+	return f, VerifyFreeze(f, in)
+}
+
+// Evaluate executes every strategy, repeat and question without writing a report.
+func Evaluate(in Inputs, strategies []string, run Run) ([]Row, map[string]Metrics) {
+	rows := executeRows(in, strategies, run)
+	return rows, Measure(in.Split, in.Required, rows, strategies)
+}
+
+func executeRows(in Inputs, strategies []string, run Run) []Row {
+	var rows []Row
+	for _, strategy := range strategies {
+		for repeat := 1; repeat <= Repeats; repeat++ {
+			for _, q := range in.Split.Queries {
+				q.Required = in.Required.For(q.ID)
+				rows = append(rows, executeRow(in.Corpus, q, strategy, repeat, run))
 			}
 		}
 	}
-	encoded, e := json.MarshalIndent(report, "", "  ")
-	if e != nil {
-		return e
-	}
-	return os.WriteFile(output, append(encoded, '\n'), 0o600)
+	return rows
 }
-func Pack(ctx context.Context, c Corpus, b access.Binding, docs []retrieval.Document[Meta], row *Row) error {
-	for _, d := range docs {
-		if _, e := Supports(c)(ctx, b, d); e != nil {
-			return e
-		}
-		row.Retrieved = append(row.Retrieved, d.ID)
+
+func executeRow(c Corpus, q Query, strategy string, repeat int, run Run) Row {
+	ctx, cancel := context.WithTimeout(context.Background(), Deadline)
+	defer cancel()
+	start := time.Now()
+	row, err := run(ctx, c, q, strategy, repeat)
+	elapsed := time.Since(start).Nanoseconds()
+	if err != nil {
+		row = failedRow(row, err)
 	}
-	artifact, e := (retrieval.DefaultArtifactRenderer[Meta]{}).Render(
-		ctx,
-		b,
-		retrieval.NewResultSet(docs, retrieval.DocumentIDResolver[Meta]{}),
-		ArtifactOptions(c),
-	)
-	if e != nil {
-		return e
+	row.Nanos = elapsed
+	row.Query, row.Strategy, row.Repeat, row.Scope = q.ID, strategy, repeat, q.Scope
+	row.SearchState = assessedState(row)
+	if row.Outcome == "" {
+		row.Outcome = "complete"
 	}
-	row.ContextUnits = artifact.Resource.Used
-	row.PackingStatus = artifact.Resource.Packing
-	row.Publication = b.Publication().Reference()
-	for _, s := range artifact.Snippets {
-		row.PartialDelivery = row.PartialDelivery || !s.FullDocument
-		row.DeliveryUncertain = row.DeliveryUncertain || s.DeliveryUncertain
-		row.Delivered = append(row.Delivered, s.DocumentID)
-		row.Sources = append(row.Sources, s.Supports...)
+	Audit(c, q, &row)
+	return row
+}
+
+// failedRow keeps the accounting of a failed attempt. It copies named fields, so
+// evidence of any strategy, including one added later, is left out.
+func failedRow(row Row, err error) Row {
+	return Row{
+		Outcome:            failedOutcome,
+		Error:              err.Error(),
+		FailureKind:        failureKind(err),
+		Branches:           row.Branches,
+		DispatchCandidates: row.DispatchCandidates,
+		RetrievalCalls:     row.RetrievalCalls,
+		ModelCalls:         row.ModelCalls,
+		EncoderCalls:       row.EncoderCalls,
+		RerankerCalls:      row.RerankerCalls,
+		LocalInputUnits:    row.LocalInputUnits,
+		LocalOutputUnits:   row.LocalOutputUnits,
+		UsageKnown:         row.UsageKnown,
+		BillingState:       row.BillingState,
+		PreparationNanos:   row.PreparationNanos,
 	}
-	return nil
+}
+
+// assessedState is empty unless this successful attempt was assessed locally.
+func assessedState(row Row) string {
+	if row.Sufficiency == nil {
+		return ""
+	}
+	return StateOf(len(row.CandidateIDs), *row.Sufficiency)
+}
+
+// Prepared excludes per-request BM25 construction from the reported search time.
+func (r *Row) Prepared(started time.Time) { r.PreparationNanos += time.Since(started).Nanoseconds() }
+
+// failureKind keeps denial, cancellation, timeout and partial reads apart from an
+// ordinary failure. None of them is an empty successful search.
+func failureKind(err error) string {
+	switch {
+	case errors.Is(err, context.Canceled):
+		return "canceled"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "deadline"
+	case errors.Is(err, retrieval.ErrArtifactLimit):
+		// The renderer marks its limit as non-skippable, but no right was denied.
+		return "limit"
+	case access.IsProtectionFailure(err):
+		return "protection"
+	}
+	if _, partial := retrieval.AsPartialFailure[Meta](err); partial {
+		return "partial"
+	}
+	return "error"
 }
 func Eligible(c Corpus, q Query) []Document {
 	out := []Document{}
@@ -239,7 +312,7 @@ func Eligible(c Corpus, q Query) []Document {
 	return out
 }
 func Validate(c Corpus, s Split) error {
-	if c.SchemaVersion != "1.0.0" || s.SchemaVersion != "1.0.0" {
+	if !knownSchema(c.SchemaVersion) || s.SchemaVersion != c.SchemaVersion {
 		return errors.New("unsupported dataset schema version")
 	}
 	if c.DatasetID == "" || c.DatasetID != s.DatasetID || len(c.Documents) == 0 || len(s.Queries) == 0 {
@@ -306,6 +379,10 @@ func Audit(c Corpus, q Query, row *Row) {
 		}
 	}
 }
+
+// knownSchema accepts the historical dataset and the one with search collections.
+func knownSchema(version string) bool { return version == "1.0.0" || version == "2.0.0" }
+
 func Compliant(r Row) bool {
 	return r.UsageKnown && r.RetrievalCalls <= RetrievalSlots &&
 		OperationCompliant(r) &&
@@ -313,7 +390,7 @@ func Compliant(r Row) bool {
 		r.LocalInputUnits <= InputBytes &&
 		r.LocalOutputUnits <= OutputBytes &&
 		CandidateCompliant(r) &&
-		r.Nanos >= 0 && r.Nanos <= int64(Deadline) &&
+		r.PreparationNanos >= 0 && r.Nanos >= r.PreparationNanos && r.Nanos <= int64(Deadline) &&
 		r.Outcome != failedOutcome &&
 		r.ScopeViolations == 0 && r.StaleViolations == 0 && r.CitationViolations == 0
 }
@@ -350,10 +427,12 @@ func Rank(ids []string, qrels []Qrel) (float64, float64, float64) {
 }
 
 //nolint:gocognit // Grid denominators include missing, failed and no-answer executions.
-func Measure(_ Corpus, s Split, rows []Row, strategies []string) map[string]Metrics {
+func Measure(s Split, required Requirements, rows []Row, strategies []string) map[string]Metrics {
 	out := map[string]Metrics{}
 	for _, strategy := range strategies {
 		m := Metrics{PolicyKnown: true}
+		var nanos []int64
+		incomplete := map[string]bool{}
 		for repeat := 1; repeat <= Repeats; repeat++ {
 			for _, q := range s.Queries {
 				r := Row{Outcome: failedOutcome}
@@ -368,8 +447,15 @@ func Measure(_ Corpus, s Split, rows []Row, strategies []string) map[string]Metr
 					r.Retrieved = nil
 					r.Delivered = nil
 					r.CandidateIDs = nil
+					r.Required = nil
 				}
 				m.PolicyKnown = m.PolicyKnown && Compliant(r)
+				m.RetrievalCalls += r.RetrievalCalls
+				m.ModelCalls += r.ModelCalls
+				nanos = append(nanos, r.Nanos-r.PreparationNanos)
+				lost := lostParts(required.For(q.ID), r, q.ID, repeat)
+				incomplete[q.ID] = incomplete[q.ID] || len(lost) > 0
+				m.LostParts = append(m.LostParts, lost...)
 				m.Violations += r.ScopeViolations + r.StaleViolations + r.CitationViolations
 				if !q.Answerable {
 					m.NoAnswer++
@@ -390,6 +476,8 @@ func Measure(_ Corpus, s Split, rows []Row, strategies []string) map[string]Metr
 				m.DeliveredCoverage += del
 			}
 		}
+		m.RequiredCases, m.CompleteCases = caseCounts(required, incomplete)
+		m.P95Millis = p95Millis(nanos)
 		if m.Answerable > 0 {
 			n := float64(m.Answerable)
 			m.Recall /= n
@@ -459,7 +547,7 @@ func OperationCompliant(r Row) bool {
 }
 
 func Qualifies(candidate, baseline Metrics) bool {
-	return candidate.Recall-baseline.Recall >= 0.05 && candidate.MRR >= baseline.MRR &&
+	return candidate.Recall-baseline.Recall >= minRecallGain && candidate.MRR >= baseline.MRR &&
 		candidate.NDCG >= baseline.NDCG &&
 		candidate.NoAnswerErrors <= baseline.NoAnswerErrors &&
 		candidate.Failures <= baseline.Failures &&

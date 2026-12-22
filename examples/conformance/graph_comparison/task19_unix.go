@@ -14,6 +14,11 @@ import (
 	"github.com/skosovsky/ragy/retrieval"
 )
 
+const (
+	task19Baseline = "baseline"
+	graphExpansion = "graph-expansion"
+)
+
 func runTask19Graph(ctx context.Context, c task19.Corpus, q task19.Query, strategy string, _ int) (task19.Row, error) {
 	return runPreparedTask19Graph(ctx, c, q, strategy, map[string]task19PreparedGraph{})
 }
@@ -26,7 +31,9 @@ func runPreparedTask19Graph(
 	preparedGraphs map[string]task19PreparedGraph,
 ) (task19.Row, error) {
 	row := task19.Row{UsageKnown: true, BillingState: "no-provider-invoked"}
+	started := time.Now()
 	read, index, err := task19.BM25(ctx, c, q)
+	row.Prepared(started)
 	if err != nil {
 		return row, err
 	}
@@ -47,11 +54,11 @@ func runPreparedTask19Graph(
 	for _, candidate := range candidates {
 		row.CandidateIDs = append(row.CandidateIDs, candidate.ID)
 	}
-	if strategy == "baseline" {
-		err = task19.Pack(ctx, c, read, candidates[:min(task19.TopK, len(candidates))], &row)
+	if strategy == task19Baseline {
+		err = task19.Pack(ctx, c, read, candidates[:min(task19.TopK, len(candidates))], q.Required, &row)
 		return row, err
 	}
-	if strategy != "graph-expansion" {
+	if strategy != graphExpansion {
 		return row, errInvalid
 	}
 	seeds := []string{}
@@ -89,20 +96,21 @@ func runPreparedTask19Graph(
 	}
 	ordered := task19GraphOrder(c, candidates, expanded.IDs, seeds)
 
-	err = task19.Pack(ctx, c, read, ordered[:min(task19.TopK, len(ordered))], &row)
+	err = task19.Pack(ctx, c, read, ordered[:min(task19.TopK, len(ordered))], q.Required, &row)
 	row.GraphPublication = expanded.Publication
 	row.GraphContributors = expanded.References
 	return row, err
 }
 
-func executeTask19Graph(corpus, split, output string) error {
-	c, s, err := task19.Read(corpus, split)
+func executeTask19Graph(corpusPath, splitPath, requiredPath, output string) error {
+	in, err := task19.Load(corpusPath, splitPath, requiredPath)
 	if err != nil {
 		return err
 	}
-	if err = task19.Validate(c, s); err != nil {
+	if _, err = task19.CheckFreeze(in); err != nil {
 		return err
 	}
+	c, s := in.Corpus, in.Split
 	root, err := os.MkdirTemp("", "ragy-task19-graph-preparation-")
 	if err != nil {
 		return err
@@ -147,15 +155,16 @@ func executeTask19Graph(corpus, split, output string) error {
 			"profile": "authored-relations-managed-publication/v1",
 		},
 	)
-	return task19.Execute(
-		corpus,
-		split,
-		output,
-		[]string{"baseline", "graph-expansion"},
-		func(ctx context.Context, c task19.Corpus, q task19.Query, strategy string, _ int) (task19.Row, error) {
+	return task19.Execute(task19.Options{
+		CorpusPath: corpusPath, SplitPath: splitPath, RequiredPath: requiredPath, Output: output,
+		Strategies: []string{task19Baseline, graphExpansion},
+		Comparisons: []task19.Comparison{
+			{Candidate: graphExpansion, Baseline: task19Baseline, Rule: task19.RankingRule},
+		},
+		Run: func(ctx context.Context, c task19.Corpus, q task19.Query, strategy string, _ int) (task19.Row, error) {
 			return runPreparedTask19Graph(ctx, c, q, strategy, preparedGraphs)
 		},
-	)
+	})
 }
 
 func task19GraphOrder(

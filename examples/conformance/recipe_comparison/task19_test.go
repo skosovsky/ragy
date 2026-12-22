@@ -45,3 +45,37 @@ func TestTask19RecipesExecuteRealBoundedRetrieval(t *testing.T) {
 		}
 	}
 }
+
+// The totals reproduce the recorded dev slice: 18 questions, three repeats.
+func TestTask19DispatchCountsMatchRecordedDevSlice(t *testing.T) {
+	// Arrange.
+	const base = "../datasets/task19/"
+	in, err := task19.Load(base+"corpus.json", base+"dev.json", base+"required-dev.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]struct {
+		calls uint64
+		wrong int
+	}{
+		baselineProfile: {54, 9}, assessedProfile: {54, 0}, rewriteProfile: {108, 0},
+		multiProfile: {162, 0}, decompositionProfile: {75, 0},
+	}
+	profiles := []string{baselineProfile, assessedProfile, rewriteProfile, multiProfile, decompositionProfile}
+	// Act.
+	rows, metrics := task19.Evaluate(in, profiles, task19Run)
+	// Assert.
+	if len(rows) != len(profiles)*len(in.Split.Queries)*task19.Repeats || !task19.Repeatable(rows) {
+		t.Fatalf("rows=%d", len(rows))
+	}
+	for name, expected := range want {
+		got := metrics[name]
+		if got.RetrievalCalls != expected.calls || got.NoAnswerErrors != expected.wrong || got.NoAnswer != 9 ||
+			got.Failures != 0 {
+			t.Fatalf("%s: %+v", name, got)
+		}
+	}
+	if got := metrics[decompositionProfile]; got.RequiredCases != 15 || got.CompleteCases != 13 {
+		t.Fatalf("decomposition hides a lost part: %+v", got)
+	}
+}

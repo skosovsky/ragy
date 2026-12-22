@@ -125,9 +125,10 @@ func command() error {
 	task19Corpus := flag.String("task19-corpus", "", "TASK19 versioned corpus JSON")
 	task19Split := flag.String("task19-split", "", "TASK19 query/qrels split JSON")
 	task19Output := flag.String("task19-output", "", "TASK19 JSON report path")
+	task19Required := flag.String("task19-required", "", "TASK19 mandatory parts annotation for the split")
 	flag.Parse()
 	if *task19Corpus != "" || *task19Split != "" || *task19Output != "" {
-		return task19Command(*task19Corpus, *task19Split, *task19Output)
+		return task19Command(*task19Corpus, *task19Split, *task19Required, *task19Output)
 	}
 	input, err := loadFixture(*fixturePath)
 	if err != nil {

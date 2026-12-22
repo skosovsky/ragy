@@ -1,0 +1,255 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_id": "ragy-fictional-clinic-v2",
+  "split": "holdout",
+  "corpus_sha256": "41ec757c698c9107211882118d3bf7e5444064358f116ed2391cb0e2911f37ef",
+  "split_sha256": "832d8a54de2a4114018958fe424f4428ac1cc28515dacca1d1f59353e106fc67",
+  "queries": [
+    {
+      "query_id": "holdout-q01",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "c01",
+          "excerpt": "6200 рублей",
+          "start": 31,
+          "end": 48
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q02",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "c05",
+          "excerpt": "улица Садовая, дом 14",
+          "start": 23,
+          "end": 59
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q03",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k01",
+          "excerpt": "титановые импланты снимать не требуется, предупредите оператора",
+          "start": 100,
+          "end": 219
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q04",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k04",
+          "excerpt": "натощак с 8 до 11 часов",
+          "start": 22,
+          "end": 60
+        },
+        {
+          "part_id": "p2",
+          "document_id": "k04",
+          "excerpt": "экстренный анализ принимают круглосуточно",
+          "start": 84,
+          "end": 163
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q05",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "c04",
+          "excerpt": "1500 рублей",
+          "start": 50,
+          "end": 67
+        },
+        {
+          "part_id": "p2",
+          "document_id": "k05",
+          "excerpt": "оставайтесь в клинике 30 минут",
+          "start": 132,
+          "end": 186
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q06",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k05",
+          "excerpt": "при температуре выше 37 градусов",
+          "start": 44,
+          "end": 102
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q07",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "c09",
+          "excerpt": "5100 рублей",
+          "start": 44,
+          "end": 61
+        },
+        {
+          "part_id": "p2",
+          "document_id": "k09",
+          "excerpt": "после анализа на креатинин",
+          "start": 42,
+          "end": 91
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q08",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k11",
+          "excerpt": "5 рабочих дней",
+          "start": 60,
+          "end": 85
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q09",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k11",
+          "excerpt": "выписку для скорой помощи выдают сразу",
+          "start": 109,
+          "end": 180
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q10",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "c13",
+          "excerpt": "Есть парковка на 12 мест",
+          "start": 61,
+          "end": 103
+        },
+        {
+          "part_id": "p2",
+          "document_id": "k12",
+          "excerpt": "тариф 100 рублей в час",
+          "start": 125,
+          "end": 162
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q11",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k13",
+          "excerpt": "два часа не пейте кофе",
+          "start": 35,
+          "end": 75
+        },
+        {
+          "part_id": "p2",
+          "document_id": "k13",
+          "excerpt": "через трубочку можно пить воду сразу",
+          "start": 99,
+          "end": 166
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q12",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k22",
+          "excerpt": "скидка не действует на экстренный анализ",
+          "start": 118,
+          "end": 193
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q13",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k20",
+          "excerpt": "не курите два часа",
+          "start": 18,
+          "end": 51
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q14",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k19",
+          "excerpt": "в день последнего приёма",
+          "start": 49,
+          "end": 94
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q15",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k17",
+          "excerpt": "только по вторникам",
+          "start": 81,
+          "end": 117
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q16",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "c15",
+          "excerpt": "4100 рублей",
+          "start": 101,
+          "end": 118
+        },
+        {
+          "part_id": "p2",
+          "document_id": "k16",
+          "excerpt": "оплачивает работодатель",
+          "start": 62,
+          "end": 107
+        }
+      ]
+    },
+    {
+      "query_id": "holdout-q17",
+      "parts": [
+        {
+          "part_id": "p1",
+          "document_id": "k10",
+          "excerpt": "залог 3000 рублей",
+          "start": 170,
+          "end": 198
+        }
+      ]
+    }
+  ]
+}
