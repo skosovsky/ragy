@@ -92,7 +92,7 @@ func checkRequest(t *testing.T, pair [2]string, mode string) {
 		return nil
 	}
 	// Act.
-	err := send(t.Context(), retrieval.UnrestrictedRead(), search, o, sink)
+	_, err := send(t.Context(), retrieval.UnrestrictedRead(), search, o, sink)
 	// Assert.
 	if calls != 1 {
 		t.Fatal(calls)

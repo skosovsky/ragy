@@ -107,6 +107,58 @@ decision. The collision is synthetic.
 A group is confirmed only when every part is confirmed. Missing takes priority
 over unknown. The application decides whether to clarify, refuse or send.
 
+### Verify a verbatim quote
+
+A fragment number in an answer or a `Supports` entry names a possible source.
+It does not prove that the quoted words were sent or that they exist in the
+source. The host parses its own citation syntax into one `documents.Quote` per
+reference and decides whether the answer can be released. Verifying an
+excerpt never makes the surrounding claim true.
+
+| Field | Meaning |
+|---|---|
+| `Fragment` | Snippet ordinal that the request serialized, the same value as `DeliveryElement.SnippetIndex` |
+| `Span` | Nonempty half-open UTF-8 byte range inside the decoded content of that fragment |
+| `Text` | The quoted bytes, valid UTF-8, exactly `Span.End-Span.Start` long |
+
+1. Keep `report.Delivered` from the `retrieval.CheckDelivery` call that
+   produced the body you sent. It lists only decoded elements whose bytes equal
+   their snippet content, each with the snippet's `source.MappedText`. An
+   uncertain projection lists no elements. Labels, separators and escaped wire
+   offsets belong to no element, and nothing searches the whole message.
+2. Call `hydrator.VerifyQuotes(ctx, documents.QuoteRequest{Read, Filters,
+   Delivered, Quotes})` with the binding, publication and filters of that
+   request. Malformed ranges and invalid UTF-8 text are rejected with
+   `ErrInvalidArgument` before any catalog or loader call. One call accepts at
+   most 1024 quotes. An empty list returns an empty report, which confirms
+   nothing.
+3. Each quote must match its fragment at rune boundaries byte for byte.
+   `MappedText.Slice` must then yield exactly one exact `OriginalContent`
+   text fragment of one revision. Derived text, OCR, geometry, table cells and
+   support-only locators never form a verbatim quote. Cite an OCR source image
+   separately through its image locator. PDF binary is never read as text.
+4. All candidate locators are re-authorized in a single
+   `Hydrator.ResolveText` batch over the Lookup path, so each source is read
+   once. A quote is verified only if the resolved locator, including its
+   revision, and the original bytes are identical. A denial, deletion,
+   revocation, cancellation or expiry, even during the last callback, returns
+   an error and no results. One denied location prevents loading the whole
+   batch. A retained original that no longer holds the quoted range at rune
+   boundaries returns `ErrProtocol` and no results. If an access check
+   also fails during that call, the error keeps the access cause for
+   `errors.Is`, even when a later check succeeds.
+
+Unverified quotes are reported in request order with `Verified` false. A
+context prepared without exact mapping cannot be verified: prepare it again
+from checked sources or refuse. Coordinates are never carried over to another
+revision. [The local example](../examples/delivery/quote.go) checks a parsed
+answer without calling a model. It refuses an answer that has no parsed quote,
+any unconfirmed one, or any of the characters `«`, `»`, `{` and `}` outside a
+parsed citation. Its syntax gives no meaning to other quotation marks, so text
+in them is not checked. To export a verified location, pass it as
+`evidence.Hit.Locations` with its reference in `Hit.Sources`; [Capture](../evidence/README.md#verified-quotes) admits it
+through `SourceAdmission`.
+
 For one authorized artifact use [ragycontext.Build and CheckCompiled](../integration/contexty/README.md).
 The host owns history, cancellation, token measurement and the final transport.
 For canonical records see [the two compositions](context-bridge.md).

@@ -37,10 +37,29 @@ type DeliveryGroup struct {
 
 // DeliveryReport carries the exact serialized UTF-8 body measured by the host.
 // Recheck the same binding immediately before transmitting Body unchanged.
+// Delivered is the decoded projection of Body used for later quote checks.
 type DeliveryReport[K comparable] struct {
-	Body   string
-	Used   int64
-	Groups map[K]DeliveryGroup
+	Body      string
+	Used      int64
+	Groups    map[K]DeliveryGroup
+	Delivered DeliveredText
+}
+
+// DeliveredText is the decoded projection of one checked request. It lists only
+// elements whose decoded bytes equal their snippet content; an uncertain
+// projection lists none. Labels, separators and escaped wire offsets are not
+// part of any element. The report and this projection are host-private.
+type DeliveredText struct {
+	Text     string
+	Elements []DeliveredElement
+}
+
+// DeliveredElement addresses one serialized snippet ordinal in Text. Mapping
+// describes exactly Text[Span]; a zero Mapping means precision was not observed.
+type DeliveredElement struct {
+	SnippetIndex int
+	Span         source.ByteSpan
+	Mapping      source.MappedText
 }
 
 // DeliveryElement links a serialized snippet ordinal to its decoded UTF-8 interval.
@@ -157,7 +176,26 @@ func checkDelivery[K comparable, M any](
 	if err != nil {
 		return zero, err
 	}
-	return DeliveryReport[K]{Body: body, Used: used, Groups: groupDelivery(required, states)}, nil
+	return DeliveryReport[K]{
+		Body: body, Used: used, Groups: groupDelivery(required, states), Delivered: deliveredText(a, p),
+	}, nil
+}
+
+// deliveredText keeps elements already matched by projectedElements against
+// their snippet content. deliveryStates has validated every snippet mapping.
+func deliveredText[M any](a RetrievalContextArtifact[M], p DeliveryProjection) DeliveredText {
+	out := DeliveredText{Text: p.Text, Elements: nil}
+	if p.Uncertain {
+		return out
+	}
+	for _, el := range p.Elements {
+		out.Elements = append(out.Elements, DeliveredElement{
+			SnippetIndex: el.SnippetIndex,
+			Span:         el.Span,
+			Mapping:      a.Snippets[el.SnippetIndex].Mapping,
+		})
+	}
+	return out
 }
 
 func selectDelivery[M any](docs []Document[M], order []int) ([]Document[M], error) {

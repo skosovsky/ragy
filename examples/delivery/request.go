@@ -54,33 +54,38 @@ func options(
 var errIncomplete = errors.New("required evidence not confirmed")
 
 // The host uses the same binding for search, rendering and final delivery.
-// Only an immutable, fully checked request enters the local receiver.
+// Only an immutable, fully checked request enters the local receiver. The
+// returned decoded projection is the only basis for later quote verification.
 func send(
 	ctx context.Context,
 	read access.Binding,
 	search func(context.Context) (retrieval.ResultSet[metadata], error),
 	o retrieval.DeliveryOptions[string, metadata],
 	receive func(io.Reader) error,
-) error {
+) (retrieval.DeliveredText, error) {
+	var none retrieval.DeliveredText
 	if err := read.Check(ctx); err != nil {
-		return err
+		return none, err
 	}
 	rs, err := search(ctx)
 	if err != nil {
-		return err
+		return none, err
 	}
 	report, err := retrieval.CheckDelivery(ctx, read, rs, o)
 	if err != nil {
-		return err
+		return none, err
 	}
 	for _, group := range report.Groups {
 		if group.State != retrieval.DeliveryConfirmed {
-			return errIncomplete
+			return none, errIncomplete
 		}
 	}
 	body := strings.NewReader(report.Body)
 	if err = read.Check(ctx); err != nil {
-		return err
+		return none, err
 	}
-	return receive(body)
+	if err = receive(body); err != nil {
+		return none, err
+	}
+	return report.Delivered, nil
 }

@@ -59,6 +59,16 @@ if revocation occurs afterward; final delivery is still suppressed.
 
 The current schema lives in `tooling/testdata/contracts/evidence-v2`, with fixtures in `evidence/testdata` and independent validation in `tooling/schemas_test.go`. Earlier wire records remain historical and are rejected as incompatible. The verifier combines JSON Schema with explicit relational checks for sequential ordinals and query references, which standard JSON Schema cannot express. Go validates the same adversarial corpus and additionally exercises ownership, freshness and source authorization. Raw transport byte/depth limits remain separate from the declarative schema.
 
+## Verified quotes
+
+`documents.Hydrator.VerifyQuotes` returns the exact original locator of each
+verified quote. Export it through the existing schema: add the locator to
+`Hit.Locations` and its reference to `Hit.Sources`. Scoped capture admits that
+reference through `SourceAdmission` under the same binding before any export
+callback; a denial returns an error and no record. The verification result
+itself has no wire field, and quote text is exported only through the usual
+snippet policy.
+
 ## Original location export
 
 Hits accept explicit original `Locations` and automatically include typed document

@@ -34,6 +34,22 @@ func TestCallbackCausesRemainClassifiableWithoutPayloadUnwrap(t *testing.T) {
 	}
 }
 
+func TestGateSurvivesReplacedCallbackClass(t *testing.T) {
+	// Arrange: a denial joined with a private callback class.
+	denied := access.NonSkippable(ragy.ErrUnavailable)
+	joined := access.NonSkippable(readfailure.Join(denied, ragy.ErrInvalidArgument))
+	// Act
+	replaced := readfailure.Join(readfailure.Gate(joined), ragy.ErrProtocol)
+	// Assert
+	if !errors.Is(replaced, ragy.ErrUnavailable) || !errors.Is(replaced, ragy.ErrProtocol) ||
+		errors.Is(replaced, ragy.ErrInvalidArgument) || !access.IsProtectionFailure(replaced) {
+		t.Fatal(replaced)
+	}
+	if readfailure.Gate(denied) != nil || readfailure.Gate(nil) != nil {
+		t.Fatal("gate invented without a joined callback")
+	}
+}
+
 func TestValidGatePreservesOrdinaryCallbackPolicy(t *testing.T) {
 	// Arrange.
 	ordinary := errors.New("ordinary callback")

@@ -26,6 +26,7 @@ type retainedHost struct {
 	wrongDescriptor, wrongPayload bool
 	mutateInput                   bool
 	loaded                        []source.Reference
+	describeErr, loadErr          error
 }
 
 func (h *retainedHost) Describe(
@@ -33,6 +34,9 @@ func (h *retainedHost) Describe(
 	req source.LookupRequest,
 ) ([]source.Descriptor[permissionMeta], error) {
 	h.describeCalls++
+	if h.describeErr != nil {
+		return nil, h.describeErr
+	}
 	var out []source.Descriptor[permissionMeta]
 	for _, ref := range req.References {
 		if meta, exists := h.descriptors[ref]; exists {
@@ -64,6 +68,9 @@ func (h *retainedHost) Load(
 		return nil, ragy.ErrProtocol
 	}
 	h.loadCalls++
+	if h.loadErr != nil {
+		return nil, h.loadErr
+	}
 	h.loaded = append(h.loaded, req.References...)
 	var out []source.Materialized[retrieval.Document[payloadMeta]]
 	for _, ref := range req.References {
@@ -89,6 +96,7 @@ type hydrationFixture struct {
 	r1, r2     source.Reference
 	revoked    *bool
 	onValidate *func(*time.Time)
+	schema     filter.Schema
 }
 
 func newHydrationFixture(t *testing.T) hydrationFixture {
@@ -180,6 +188,7 @@ func newHydrationFixture(t *testing.T) hydrationFixture {
 		r2:         r2,
 		revoked:    revoked,
 		onValidate: onValidate,
+		schema:     schema,
 	}
 }
 func (f hydrationFixture) request() source.LookupRequest {

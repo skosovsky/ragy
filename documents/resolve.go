@@ -2,6 +2,8 @@ package documents
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	ragy "github.com/skosovsky/ragy"
 	"github.com/skosovsky/ragy/access"
@@ -25,6 +27,9 @@ type ResolvedText struct {
 	Location source.Locator
 	Text     source.MappedText
 }
+
+// errRetainedText marks a loaded original that cannot hold a requested interval.
+var errRetainedText = errors.New("retained text does not hold the location")
 
 // ResolveText admits the entire batch before materialization and returns no
 // citations if any revision, access check, UTF-8 interval or gate fails. Duplicate
@@ -75,7 +80,7 @@ func (h *Hydrator[TAccess, TMeta]) resolveText(
 		}
 		mapped, mappingErr := source.OriginalText(location, retained)
 		if mappingErr != nil {
-			return nil, mappingErr
+			return nil, fmt.Errorf("%w: %w", errRetainedText, mappingErr)
 		}
 		resolved = append(resolved, ResolvedText{Location: location, Text: mapped})
 	}

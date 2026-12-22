@@ -40,12 +40,12 @@ func TestLastReceiverGate(t *testing.T) {
 				return nil
 			})
 			read := scoped(t, &now, authority)
-			if err := send(ctx, read, search, o, sink); err != nil || received != 1 {
+			if _, err := send(ctx, read, search, o, sink); err != nil || received != 1 {
 				t.Fatal(received, err)
 			}
 			interrupt, calls, received = calls, 0, 0
 			// Act.
-			err := send(ctx, read, search, o, sink)
+			_, err := send(ctx, read, search, o, sink)
 			// Assert.
 			if !access.IsProtectionFailure(err) || calls != interrupt || received != 0 {
 				t.Fatal(calls, interrupt, received, err)

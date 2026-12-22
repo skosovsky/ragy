@@ -23,6 +23,16 @@ func Join(gate, callback error) error {
 	return &access.ProtectionError{Cause: &callbackError{gate: gate, callback: callback}}
 }
 
+// Gate returns the read failure that Join combined with a callback failure, or
+// nil. A caller that replaces the callback classification passes it to Join
+// again, so a denial observed only once is not lost.
+func Gate(err error) error {
+	if joined, ok := errors.AsType[*callbackError](err); ok {
+		return joined.gate
+	}
+	return nil
+}
+
 // Check applies a final read gate without erasing an already observed callback
 // cause. It sanitizes independently protected failures under the access contract.
 func Check(ctx context.Context, read access.Binding, callback error) error {

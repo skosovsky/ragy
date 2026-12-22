@@ -10,3 +10,8 @@ a scoped hydration path. Host controls source revision retention and permissions
 [retained chunk projection test](chunking_integration_test.go) with real BM25 and
 exact historical resolution after newer revision/deletion/revocation. Projection
 is all-or-nothing; metadata ownership follows explicit host callback contracts.
+
+`VerifyQuotes` checks host-parsed quotes against the decoded projection that
+`retrieval.CheckDelivery` returned for the same request and re-authorizes their
+exact original locations in one `ResolveText` batch. See
+[verify a verbatim quote](../docs/integration.md#verify-a-verbatim-quote).
