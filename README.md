@@ -178,6 +178,7 @@ Inspect protection first and use only the returned ResultSet for partial deliver
 | Lifecycle capture, generation/publication, pins and cleanup | [Lifecycle](lifecycle/README.md) |
 | Retained source authority, layout and chunk projection | [Source](source/README.md), [layout](layout/README.md), [chunking](chunking/README.md) |
 | First import from a folder or a site, recovery and missing documents | [First import example](examples/first-import/README.md) |
+| Another embedding model, a new index, the switch and the rollback | [Space switch example](examples/space-switch/README.md) |
 | Amounts from parsed tables and CSV | [Table cells example](examples/table-cells/README.md) |
 | Graph extraction/resolution/materialization and summaries | [Graph ingestion](graphingest/README.md), [graph summary](recipe/graphsummary/README.md) |
 | Local BM25, managed snapshots and persistent retrieval | [Lexical](lexical/README.md), [managed lexical](lexical/managed/README.md), [dense](dense/persistent/README.md), [tensor](tensor/README.md) |

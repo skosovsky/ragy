@@ -138,6 +138,56 @@ publication with a tombstone manifest that expects it. A changed publication ret
 `ErrConflict`. Report records unknown to the ledger, and never delete them by raw key.
 Keep one namespace per source, because a complete inventory covers the whole namespace.
 
+## Changing the embedding space
+
+An executor publishes the manifest of one source. Replacing the whole index together with
+its encoder is a decision of the host. ragy has no migration coordinator. The
+[space switch example](../examples/space-switch/README.md) follows these rules.
+
+A pair is one encoder with its `dense.Space`, one ledger and one index. Define both pairs
+before the first run:
+
+| Part | Rule |
+|---|---|
+| Space | Model, observed revision, dimension, metric and configuration. If the provider does not name the revision, write `unobserved`. Equal length does not make two spaces compatible |
+| Text division | Belongs to the fingerprint of every copy |
+| Namespace and target | May be the same, because the ledger and the index root are separate. References to originals then stay comparable |
+| Storage | Check the dimension, metric and index type of the new space against the storage contract |
+| Limits | Latency, index size, quality, cost and write pause, with an automatic refusal. Set them before the first measurement |
+
+1. Keep one ordered journal of changes, removals and rights. Every pair stores the position
+   it has applied. A write goes to the journal and to the active pair only.
+2. Copy originals, rights, settings, ledgers, indexes and the journal while writes are
+   stopped. Restore the copy elsewhere, compare it and read from it. Without that there is
+   no switch.
+3. Encode the whole corpus again into the new index. Never copy vectors or give them a new
+   revision. Move the position only after every change up to it is published or withdrawn.
+4. Compare both pairs with the journal at one position: profile, documents, rights, number
+   of vectors and `VerifyInventory`. The inventory does not compare the rights inside the
+   index, so also read it as every group does. Ask both the same questions and check the
+   limits.
+5. Stop writes, apply the rest of the journal, verify the index again and write one atomic
+   record that names the active pair. When the outcome of that write is unknown, read the
+   record again. If it is lost, stop. Never guess the pair.
+6. A reader takes the pair, its position and its publication once. It encodes the query with
+   the encoder of that pair. An error stays an error: never read the other pair, the
+   latest revision or an old format instead.
+7. A read refuses when the journal holds a removal or a lost right after its position. This
+   also stops reads that began on the old pair.
+
+### Rollback of a space
+
+1. Read the active pair, the previous pair and the head of the journal.
+2. Stop writes. Apply the journal to the previous pair up to the head. Its old index alone
+   is not enough: it still holds what was removed after the switch.
+3. Check that its position equals the head and that its inventory matches. Otherwise the new
+   pair stays active.
+4. Write the record that names the previous pair, then allow writes.
+5. Read a changed, a removed and a revoked document through the ordinary path.
+
+Keep the old pair until its last read has ended and a rollback has been tested. After it is
+retired, do not write to it and do not return to it.
+
 ## Reservations, ownership and authority
 
 Retired skeletons, artifact identity digests, released pin IDs and bootstrap/cleanup
