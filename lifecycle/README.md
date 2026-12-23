@@ -93,6 +93,51 @@ NextAt are schedule outputs, not sleeping retries. The recovery bool explicitly
 permits overdue work; it does not override unknown-outcome inspection. No scheduler
 or generic retry middleware is implied by any error.
 
+## First import
+
+An import from a folder or a site needs one more record: how far the source has been
+read. That traversal state belongs to the host and is kept apart from the manifests.
+ragy has no importer, scheduler or network access. The
+[first import example](../examples/first-import/README.md) follows these rules.
+
+A page is a fixed list of source keys. Save it before reading the first document.
+
+| Entry state | Meaning | Cursor may pass |
+|---|---|---|
+| pending | The outcome is not confirmed | No |
+| held | Refused or failed, with a reason code | No |
+| published | The publication of this operation is active | Yes |
+| reused | `CheckReuse` returned `ReuseConfirmed` | Yes |
+| excluded | The host has decided to go on without the document | Yes |
+
+1. Check the rights, read within limits, then save the bytes with their revision,
+   transformation fingerprint and access scope. Only then call `CheckReuse`.
+2. Save the operation in the page before `Prepare`. Derive its ID from the source,
+   content, transformation, access and expected publication. The revision names the source
+   bytes, and the index copy adds the operation ID to its transformation fingerprint. A
+   return to an old text or a rebuild of a lost record then gets a new operation and a
+   distinct copy, and a repeat gets the old one.
+3. After a restart continue from the saved operation and the saved bytes. Do not read the
+   source again: it may have changed. An unknown target needs `Reconcile` before anything
+   else, because a later refusal must not hide it. Ask the ledger for that state, not the
+   last reason code.
+4. Check the rights again before `Publish`. Drop the operation when the rights, the
+   transformation or the active publication have changed, and plan a new one. If it was
+   published before its response was lost, it stays active as an earlier publication.
+5. Move the cursor and close the page in one atomic write, after every entry allows it.
+   A held entry does not stop the others, but the cursor waits for it.
+6. Run one importer per traversal state.
+
+A held entry does not withdraw an earlier publication of the same document. Readers are
+stopped by their own access checks.
+
+Report `DeltaInventory` until the traversal has ended and every document of a fresh, full
+list is published. Only then report `CompleteInventory`. `InventoryReceipt.Missing` names
+publications outside that list. It is not a permission to delete. Withdraw one exact
+publication with a tombstone manifest that expects it. A changed publication returns
+`ErrConflict`. Report records unknown to the ledger, and never delete them by raw key.
+Keep one namespace per source, because a complete inventory covers the whole namespace.
+
 ## Reservations, ownership and authority
 
 Retired skeletons, artifact identity digests, released pin IDs and bootstrap/cleanup
