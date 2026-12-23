@@ -67,7 +67,10 @@ Docker or a failed prerequisite fails the selected profile, never skips it.
 
 PDF parser checks use integration; projection, durable publication and retrieval
 pipelines use e2e. The retained backend requires RAGY_PDF_PYTHON pointing to an
-interpreter with pdfplumber/pypdf. Missing configuration fails selected profiles.
+interpreter with the packages from [requirements.txt](../adapters/pdf/requirements.txt).
+Missing configuration fails selected profiles. Three Python checks from
+`adapters/pdf/testdata` run before Make in CI: the fixture, error classes and ASCII85
+streams in a process with limits.
 Ordinary PDF tests need no Python. The evaluated pure-Go replacements did not meet
 the required geometry/layout and cancellation contracts.
 

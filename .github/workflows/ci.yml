@@ -55,7 +55,13 @@ jobs:
         shell: bash
         run: |
           python3 -m venv "$RUNNER_TEMP/ragy-pdf"
-          "$RUNNER_TEMP/ragy-pdf/bin/pip" install pdfplumber==0.11.11 pypdf==7.4.2
+          "$RUNNER_TEMP/ragy-pdf/bin/pip" install -r adapters/pdf/requirements.txt
+          "$RUNNER_TEMP/ragy-pdf/bin/pip" check
+          "$RUNNER_TEMP/ragy-pdf/bin/python" -VV
+          "$RUNNER_TEMP/ragy-pdf/bin/pip" freeze
+          for check in verify_fixture verify_engine_errors verify_ascii85; do
+            "$RUNNER_TEMP/ragy-pdf/bin/python" -B "adapters/pdf/testdata/$check.py"
+          done
           echo "RAGY_PDF_PYTHON=$RUNNER_TEMP/ragy-pdf/bin/python" >> "$GITHUB_ENV"
       # Fail closed on reachable vulnerabilities or an unavailable scanner/database.
       - name: Scan standalone graphs

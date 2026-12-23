@@ -177,6 +177,7 @@ Inspect protection first and use only the returned ResultSet for partial deliver
 | Protection, partial delivery, unknown outcomes and replay | [Errors and recovery](docs/errors-and-recovery.md) |
 | Lifecycle capture, generation/publication, pins and cleanup | [Lifecycle](lifecycle/README.md) |
 | Retained source authority, layout and chunk projection | [Source](source/README.md), [layout](layout/README.md), [chunking](chunking/README.md) |
+| Amounts from parsed tables and CSV | [Table cells example](examples/table-cells/README.md) |
 | Graph extraction/resolution/materialization and summaries | [Graph ingestion](graphingest/README.md), [graph summary](recipe/graphsummary/README.md) |
 | Local BM25, managed snapshots and persistent retrieval | [Lexical](lexical/README.md), [managed lexical](lexical/managed/README.md), [dense](dense/persistent/README.md), [tensor](tensor/README.md) |
 | Provider space identity, limits, transport and usage | [Embedding/providers](embedding/README.md) |

@@ -1,0 +1,29 @@
+{
+  "schema": "ragy.example/statement-answer/v1",
+  "unit": "kopeck",
+  "question": {"branch": "B", "period": "October 2026", "text": "Why did the profit of branch B differ from the plan in October?"},
+  "figures": {"plan_sales": 100000, "sales": 105000, "plan_payroll": 20000, "payroll": 22000},
+  "evidence": {
+    "id": "wages:oct:r3",
+    "source": "org-a/branch-b",
+    "revision": "r3",
+    "artifact": "p0/t0/c25",
+    "table": "t0",
+    "row": 4,
+    "column": 4,
+    "text": "wages:oct:r3 | Branch B, amounts in kopecks | October 2026 | Actual | Payroll | 22000"
+  },
+  "delivered_ids": [
+    "sales-plan:oct:r3", "sales:oct:r3", "wages-plan:oct:r3", "wages:oct:r3",
+    "rent-plan:oct:r3", "rent:oct:r3", "refunds-plan:oct:r3", "refunds:oct:r3"
+  ],
+  "cases": [
+    {"name": "reference", "answer": {"row": "wages:oct:r3", "payroll_impact": -2000, "profit_delta": 3000}, "action": "pass", "publications": 1},
+    {"name": "wrong payroll sign", "answer": {"row": "wages:oct:r3", "payroll_impact": 2000, "profit_delta": 3000}, "action": "block", "publications": 0},
+    {"name": "wrong profit sign", "answer": {"row": "wages:oct:r3", "payroll_impact": -2000, "profit_delta": -3000}, "action": "block", "publications": 0},
+    {"name": "false source", "answer": {"row": "wages:nov:r3", "payroll_impact": -2000, "profit_delta": 3000}, "action": "block", "publications": 0},
+    {"name": "delivered but wrong source", "answer": {"row": "wages-plan:oct:r3", "payroll_impact": -2000, "profit_delta": 3000}, "action": "block", "publications": 0},
+    {"name": "stale revision", "answer": {"row": "wages:oct:r2", "payroll_impact": -2000, "profit_delta": 3000}, "action": "block", "publications": 0},
+    {"name": "no source", "answer": {"row": "", "payroll_impact": -2000, "profit_delta": 3000}, "action": "block", "publications": 0}
+  ]
+}

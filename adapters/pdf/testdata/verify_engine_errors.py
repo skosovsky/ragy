@@ -6,6 +6,10 @@ import json
 from pathlib import Path
 import sys
 
+from pdfminer.pdfexceptions import PDFNotImplementedError
+from pdfplumber.utils.exceptions import MalformedPDFException, PdfminerException
+from pypdf.errors import LimitReachedError
+
 sys.dont_write_bytecode = True
 
 spec = importlib.util.spec_from_file_location("ragy_pdf_engine", Path(__file__).resolve().parents[1] / "engine.py")
@@ -23,7 +27,16 @@ for error, expected in [
     (engine._UnsupportedGeometry("private geometry"), "unsupported_geometry"),
     (NotImplementedError("private dependency bug"), "engine_internal_error"),
     (engine._LimitExceeded("private limit"), "limit_exceeded"),
+    (LimitReachedError("private dependency limit"), "limit_exceeded"),
     (OverflowError("private dependency bug"), "engine_internal_error"),
+    (MalformedPDFException("private page box"), "invalid_pdf"),
+    (PdfminerException(engine.PSSyntaxError("private tokens")), "invalid_pdf"),
+    (PdfminerException(engine.PSEOF("private EOF")), "invalid_pdf"),
+    (PdfminerException(ValueError("private digits")), "invalid_pdf"),
+    (PdfminerException(PDFNotImplementedError("private filter")), "engine_internal_error"),
+    (PdfminerException(MemoryError("private size")), "engine_internal_error"),
+    (PdfminerException(RecursionError("private depth")), "engine_internal_error"),
+    (PdfminerException(OSError("private file")), "engine_internal_error"),
 ]:
     # Arrange: imports are real, only the parse boundary is replaced.
     def fail(*args):
@@ -39,4 +52,4 @@ for error, expected in [
     output = json.loads(captured.getvalue())
     assert output == dict(page_count=0, diagnostics=[], pages=[], error=expected), output
     assert "private" not in captured.getvalue()
-print("actual imported PDF engine: 11 sanitized exception classes PASS")
+print("actual imported PDF engine: 20 sanitized exception classes PASS")

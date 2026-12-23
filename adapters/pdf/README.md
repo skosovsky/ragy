@@ -31,7 +31,7 @@ truthful association between bytes and revision. This parser accepts authorized
 bytes for ingestion; it is not a raw URL/path lookup or a scoped retrieval backend.
 The host transformation fingerprint must include the selected engine/configuration,
 normalization algorithm and relevant dependency identities. Changing those without
-changing the fingerprint is a host contract violation.
+changing the fingerprint is a host contract violation. See [the engine profile](#engine-profile).
 
 Output has schema identity `ragy.layout` and is validated before delivery. Words
 are joined by single spaces in `normalized-page-text`, with half-open UTF-8 byte
@@ -82,29 +82,76 @@ citations resolve through an explicitly retained host source. Deleted or denied 
 fails before payload loading even while r2 exists. This test establishes durable
 index/manifest integration; its original layout/blob retention host is in memory.
 
-CI installs `pdfplumber==0.11.11` and `pypdf==7.4.2` in a dedicated environment.
-Recompute the transformation fingerprint before indexing with these dependencies.
+## Engine profile
 
-The historical local profile used macOS 27.0.1 arm64, Python3.12.14,
-pdfplumber0.11.9, pypdf6.10.0, pdfminer.six20251230 and fixture generator
-reportlab4.4.9. These identify the tested interpreter/dependencies; other platforms
-or versions require their own actual profile and are not attested by local tests.
-Fingerprint the embedded engine bytes/normalization version, all parser dependency
-versions, limits and selected host configuration. The host must update transformation
-identity when any input changes; no automatic remote attestation is claimed.
+[requirements.txt](requirements.txt) pins pdfplumber 0.11.11, pypdf 7.4.2 and every
+transitive package. CI installs it into a one-time environment, runs `pip check`,
+prints the interpreter and the installed set, then runs the three checks from
+`testdata` and the Make profiles. The same scenarios pass with pypdf 7.4.1. The pin is
+7.4.2 because it lowers the ASCII85 output limit from 750 MB to 75 MB.
 
-Recognized PDF read/syntax/EOF errors map to ErrInvalidArgument, unsupported
-geometry to ErrUnsupported, private declared limits to ErrInvalidArgument. Unexpected dependency OverflowError/
-NotImplementedError are internal errors. Unexpected engine
-errors return bounded engine_internal_error→ErrUnavailable; source/exception text
-and partial documents are suppressed. Dependency/import/startup failures also return
-ErrUnavailable. Context cancellation precedes other process failures. Declared output
-and element limits do not bound parser peak memory or discovery/extraction CPU;
-host process isolation remains required when those resources must be bounded.
+```sh
+python3 -m venv /path/to/pdf-env
+/path/to/pdf-env/bin/pip install -r adapters/pdf/requirements.txt
+/path/to/pdf-env/bin/pip check
+export RAGY_PDF_PYTHON=/path/to/pdf-env/bin/python
+```
+
+The host calculates the transformation fingerprint from:
+
+- the adapter module version, which fixes the embedded engine and its normalization
+- the Python version
+- the complete dependency list, transitive packages included
+- `Limits`
+- its own parsing parameters
+
+A change of any of them is a new `Transformation`. The parser refuses a reference with
+another one. `Executor.CheckReuse` returns `ReuseChanged`, so the host parses the
+retained original again, stages a separate index copy, compares it with the new parse
+and only then publishes. A reader that captured the old publication keeps the old copy.
+[The end-to-end test](rebuild_unix_test.go) shows this order with two real parses that
+differ in the page limit.
+
+The current local run used macOS 27.3 arm64 and Python 3.12.13. The three Python checks
+also passed on Linux x86_64 with Python 3.12.16.
+
+An older local run used macOS 27.0.1 arm64, Python 3.12.14, pdfplumber 0.11.9,
+pypdf 6.10.0, pdfminer.six 20251230 and reportlab 4.4.9. It is history and says nothing
+about the current pins. Other platforms and versions need their own run.
+
+## Failures and limits
+
+| Outcome | Go result |
+|---|---|
+| Damage that pypdf or pdfminer recognizes, also inside `PdfminerException` | `ErrInvalidArgument` |
+| Input, output, words, cells or images over the limit | `ErrInvalidArgument` |
+| Decompression limit of pypdf | `ErrInvalidArgument` |
+| More pages than the limit | Document with partial coverage and `page_limit` |
+| Geometry outside the profile | `ErrUnsupported` |
+| Engine, import or startup failure, an unsupported stream filter, exhausted memory or recursion, any other exception | `ErrUnavailable` |
+| Deadline or cancellation | Context error |
+
+An error comes without a document and without source or exception text. Context
+errors go before other process failures. A few damaged files still end in an unrelated
+Python exception and return `ErrUnavailable`: the engine cannot tell them from its own
+defect. Limit the number of repeats for one file.
+
+`Limits` bounds declared output, elements and time. It does not bound the peak memory
+or CPU of the parser process. Page content is expanded by pdfminer without a limit: a
+69 KB PDF with Flate and ASCII85 content reached 6.4 GB in 20 CPU seconds. For
+untrusted files run the process under an operating system limit for memory and CPU,
+such as a cgroup or a container, and keep `Timeout` short.
+
+## Start from parsed data
+
+A host that already has a `layout.Document` needs neither this adapter nor Python.
+[The table example](../../examples/table-cells/README.md) reads amounts from the
+retained layout of `testdata/statement-r2.pdf` and `testdata/statement-r3.pdf`.
 
 With the same interpreter as RAGY_PDF_PYTHON, run
 `python testdata/verify_fixture.py` to independently inspect text/table/image/rotation,
-`python testdata/verify_engine_errors.py` for real-import sanitized exception classes,
-and `python testdata/create_fixture.py` only when deliberately regenerating fixture
-artifacts. The existing PDF/PNG are retained during acceptance. Go fake protocol
+`python testdata/verify_engine_errors.py` for real-import sanitized exception classes and
+`python testdata/verify_ascii85.py` for ASCII85 streams in a process with limits.
+`create_fixture.py` and `create_statement.py` need reportlab and are only for deliberate
+regeneration. The existing files are retained during acceptance. Go fake protocol
 fixtures do not establish actual layout quality.

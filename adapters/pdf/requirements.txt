@@ -1,0 +1,12 @@
+# Complete environment of the PDF engine. Every line is part of the
+# transformation fingerprint: a changed version needs a rebuilt copy.
+pdfplumber==0.11.11
+pypdf==7.4.2
+# Transitive.
+cffi==2.1.1
+charset-normalizer==3.5.3
+cryptography==51.0.1
+pdfminer.six==20260107
+pillow==13.0.0
+pycparser==3.12
+pypdfium2==5.16.0

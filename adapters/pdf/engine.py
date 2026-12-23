@@ -5,9 +5,11 @@ import sys
 
 import pdfplumber
 from pypdf import PdfReader
-from pypdf.errors import PdfReadError
+from pypdf.errors import LimitReachedError, PdfReadError
+from pdfminer.pdfexceptions import PDFNotImplementedError
 from pdfminer.pdfparser import PDFSyntaxError
 from pdfminer.psparser import PSEOF, PSSyntaxError
+from pdfplumber.utils.exceptions import MalformedPDFException, PdfminerException
 
 
 class _UnsupportedGeometry(Exception):
@@ -101,10 +103,16 @@ def main():
         output = parse(sys.stdin.buffer.read(), *(int(value) for value in sys.argv[1:]))
     except _UnsupportedGeometry:
         output = dict(page_count=0, diagnostics=[], pages=[], error="unsupported_geometry")
-    except _LimitExceeded:
+    except (_LimitExceeded, LimitReachedError):
         output = dict(page_count=0, diagnostics=[], pages=[], error="limit_exceeded")
-    except (PdfReadError, PDFSyntaxError, PSEOF, PSSyntaxError):
+    except (PdfReadError, PDFSyntaxError, PSEOF, PSSyntaxError, MalformedPDFException):
         output = dict(page_count=0, diagnostics=[], pages=[], error="invalid_pdf")
+    except PdfminerException as error:
+        # pdfplumber wraps everything pdfminer raises while it interprets the document.
+        cause = error.args[0] if error.args else None
+        engine = isinstance(cause, (MemoryError, RecursionError, OSError, PDFNotImplementedError))
+        output = dict(page_count=0, diagnostics=[], pages=[],
+                      error="engine_internal_error" if engine else "invalid_pdf")
     except Exception:
         # No parser exception text or source data enters the result/error stream.
         output = dict(page_count=0, diagnostics=[], pages=[], error="engine_internal_error")

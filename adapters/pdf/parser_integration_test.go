@@ -4,9 +4,13 @@ package pdf_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"os"
 	"os/exec"
+	"strings"
 	"testing"
+	"time"
 
 	ragy "github.com/skosovsky/ragy"
 	pdfadapter "github.com/skosovsky/ragy/adapters/pdf"
@@ -87,19 +91,33 @@ func TestIntegrationPDFParserPageLimitPreservesPartialCoverage(t *testing.T) {
 
 func TestIntegrationPDFParserRejectsBadPDFAndElementLimits(t *testing.T) {
 	python := integrationPython(t)
-	for _, kind := range []string{"invalid PDF", "word limit", "output limit"} {
-		t.Run(kind, func(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(*pdfadapter.Config, *[]byte)
+		want   error
+	}{
+		{"invalid PDF", func(_ *pdfadapter.Config, d *[]byte) { *d = []byte("private-source-sentinel") }, ragy.ErrInvalidArgument},
+		{"damaged page content", func(_ *pdfadapter.Config, d *[]byte) {
+			*d = ascii85PDF(damagedASCII85, nil)
+		}, ragy.ErrInvalidArgument},
+		{"input limit", func(c *pdfadapter.Config, _ *[]byte) { c.Limits.InputBytes = 1 }, ragy.ErrInvalidArgument},
+		{"word limit", func(c *pdfadapter.Config, _ *[]byte) { c.Limits.Words = 1 }, ragy.ErrInvalidArgument},
+		{"cell limit", func(c *pdfadapter.Config, _ *[]byte) { c.Limits.Cells = 1 }, ragy.ErrInvalidArgument},
+		{"image limit", func(c *pdfadapter.Config, d *[]byte) {
+			c.Limits.Images = 1
+			*d = ascii85PDF(twoImages, nil)
+		}, ragy.ErrInvalidArgument},
+		{"output limit", func(c *pdfadapter.Config, _ *[]byte) { c.Limits.OutputBytes = 1 }, ragy.ErrInvalidArgument},
+		{"dependency limit", func(_ *pdfadapter.Config, d *[]byte) {
+			*d = ascii85PDF(ascii85Page, ascii85Bomb)
+		}, ragy.ErrInvalidArgument},
+		{"engine failure", func(c *pdfadapter.Config, _ *[]byte) { c.Python = "/usr/bin/false" }, ragy.ErrUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			// Arrange.
-			config := parserConfig(python)
-			data := loadFixture(t)
-			switch kind {
-			case "invalid PDF":
-				data = []byte("not a PDF")
-			case "word limit":
-				config.Limits.Words = 1
-			case "output limit":
-				config.Limits.OutputBytes = 1
-			}
+			config, data := parserConfig(python), loadFixture(t)
+			config.Limits.Timeout = 30 * time.Second
+			tc.change(&config, &data)
 			parser, err := pdfadapter.New(config)
 			if err != nil {
 				t.Fatal(err)
@@ -107,11 +125,107 @@ func TestIntegrationPDFParserRejectsBadPDFAndElementLimits(t *testing.T) {
 			// Act.
 			document, err := parser.Parse(context.Background(), layout.Input{Reference: fixtureReference(), Data: data})
 			// Assert.
-			if err == nil || len(document.Pages) != 0 || document.Reference.Source != "" {
-				t.Fatal("failed parse delivered partial payload")
+			if !errors.Is(err, tc.want) || len(document.Pages) != 0 || document.Reference.Source != "" {
+				t.Fatalf("class %v, want %v; pages %d", err, tc.want, len(document.Pages))
+			}
+			for _, private := range []string{"private-source-sentinel", "Alpha", "Limit reached", "Traceback"} {
+				if strings.Contains(err.Error(), private) {
+					t.Fatalf("error text contains %q", private)
+				}
 			}
 		})
 	}
+}
+
+// Page content has no expansion limit in the engine, so only the deadline and
+// cancellation stop it. Peak memory stays a matter of host process isolation.
+func TestIntegrationPDFParserStopsExpandingContent(t *testing.T) {
+	python := integrationPython(t)
+	for _, tc := range []struct {
+		name string
+		want error
+	}{{"valid", nil}, {"deadline", context.DeadlineExceeded}, {"cancelled", context.Canceled}} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			config := parserConfig(python)
+			config.Limits.Timeout = 30 * time.Second
+			content := ascii85Bomb
+			switch tc.name {
+			case "valid":
+				content = ascii85Page
+			case "deadline":
+				config.Limits.Timeout = time.Second
+			case "cancelled":
+				time.AfterFunc(time.Second, cancel)
+			}
+			parser, err := pdfadapter.New(config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Act.
+			document, err := parser.Parse(ctx, layout.Input{
+				Reference: fixtureReference(), Data: ascii85PDF(content, nil),
+			})
+			// Assert.
+			if tc.want == nil {
+				if err != nil || len(document.Pages) != 1 || document.Pages[0].Text != "Alpha" {
+					t.Fatalf("valid ASCII85 rejected: %v", err)
+				}
+				return
+			}
+			if !errors.Is(err, tc.want) || err.Error() != tc.want.Error() || len(document.Pages) != 0 {
+				t.Fatalf("stopped parse: %v, pages %d", err, len(document.Pages))
+			}
+		})
+	}
+}
+
+// The retained layout fixtures let a host start from parsed data without Python.
+func TestIntegrationPDFStatementMatchesRetainedLayout(t *testing.T) {
+	for _, revision := range []string{"r2", "r3"} {
+		t.Run(revision, func(t *testing.T) {
+			// Arrange.
+			encoded, err := os.ReadFile("testdata/statement-" + revision + ".json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var want layout.Document
+			if err = json.Unmarshal(encoded, &want); err != nil {
+				t.Fatal(err)
+			}
+			// Act.
+			actual := parseStatement(t, revision, want.Reference)
+			// Assert.
+			if actual != strings.TrimSpace(string(encoded)) {
+				t.Fatalf("engine output differs from the retained layout:\n%s", actual)
+			}
+		})
+	}
+}
+
+func parseStatement(t *testing.T, revision string, ref source.Reference) string {
+	t.Helper()
+	data, err := os.ReadFile("testdata/statement-" + revision + ".pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := parserConfig(integrationPython(t))
+	config.Transformation = ref.Transformation
+	parser, err := pdfadapter.New(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := parser.Parse(t.Context(), layout.Input{Reference: ref, Data: data})
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := json.Marshal(parsed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(actual)
 }
 
 func TestIntegrationPDFParserRejectsUnsupportedNativeGeometry(t *testing.T) {
