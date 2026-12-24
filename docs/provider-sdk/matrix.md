@@ -10,12 +10,12 @@ identity, credentials/HTTP transport/client lifecycle are host-owned.
 | OpenAI structured New[T]/CountInputTokens/Call and recipe bindings | Client.Chat.Completions.New | Implemented; chat preserved, strict JSON schema/store=false/max_completion_tokens; host validator/tokenizer retained | structured request/recipe/extraction/summary/publication fixtures; schema before dispatch, usage before refusal/domain reject, protected admission/final delivery retained |
 | Gemini dense New/Space/Embed | Client.Models.EmbedContent, BackendGeminiAPI | Implemented; one batch, task types model001, text prefixes model2, output dimension | dense batch/local/adversarial fixtures; SDK-L03 positive prompt tokens retained even on vector rejection, no verified model echo; SDK-L01 byte representation change |
 | Gemini multimodal New/Space/Embed | Models.EmbedContent with Content.Parts/Blob | Implemented; model2 text and inline PNG/JPEG, up to six images, one vector per input | multimodal HTTP fixture asserts bytes, MIME, content order and count; no text-only substitute |
-| Cohere New[TMeta]/Rerank/RerankWithUsage | Client.V2.Rerank(V2RerankRequest) | Implemented; query/documents/top_n=count; complete ranking sorted finite scores, source docs/history/metadata/resolver retained | rerank access/bounds/client fixtures; observed search units retained before rejection; input tokens unknown; SDK-L04/L05 |
+| Cohere New[TMeta]/Rerank/RerankWithUsage | Client.V2.Rerank(V2RerankRequest) | Implemented; query/documents/top_n=count; complete ranking sorted finite scores, source docs/history/metadata/resolver retained | rerank access/bounds/client fixtures; received search units and input tokens retained before rejection; missing or null index/score rejected; SDK-L04/L05/L09 |
 | All migrated encoded request/response caps | Public parameter/response DTOs | SDK-limited representation bounds, not wire budget | SDK-L01; SDK owns wire decoding, no alternate HTTP/parser path |
 | Embedding RequireRemoteTokenBound | No enforceable public remote cap | Unsupported before I/O | existing local-rejection tests; bytes do not imply tokens/billing |
 | Gemini Vertex, URL/file/audio/video/PDF embedding profiles | SDK offers broader backend/media APIs | Outside this bounded adapter profile; unsupported before I/O, host may use SDK directly | model/backend/MIME/PartURL preflight; no silently dropped prior operation, no fallback |
 | OpenAI base64/token-array inputs/User and additional completion tools/Responses | Public SDK capabilities | Outside ragy text/structured port; host retains SDK client for direct SDK use | No previous ragy operation removed, no copy of all SDK options into adapter Config |
-| Cohere partial top-N/priority/max_tokens_per_doc | Public V2 SDK fields | Outside current complete-ranking port; complete top_n explicit, service truncation unchanged | host selection; no hard token guarantee, no invented partial success |
+| Cohere partial top-N/priority/max_tokens_per_doc/relevant_spans | Public V2 SDK fields | Outside current complete-ranking port; complete top_n explicit, service truncation unchanged | host selection; no hard token guarantee, no invented partial success |
 | Jina dense/tensor | No official maintained Go SDK covering hosted dense + multi-vector operations found | Explicit inventory exception; unchanged integration | official [Jina org](https://github.com/jina-ai), [API schema](https://github.com/jina-ai/meta-prompt/blob/main/v1.txt), [on-prem API compatibility](https://github.com/jina-ai/jina-on-prem/blob/main/docs/API-Reference.md). OpenAI-compatible on-prem does not establish hosted tensor coverage; no community SDK substituted |
 | Qdrant BYO Client bridge | Official [qdrant/go-client](https://github.com/qdrant/go-client) uses generated protobuf APIs | Inventory only; existing domain Client not directly implemented by SDK | README/Client interfaces require host mapping; no native driver added or interface deleted |
 | Elasticsearch BYO Client bridge | Official [elastic/go-elasticsearch](https://github.com/elastic/go-elasticsearch) | Inventory only; host mapping/response lifecycle required | existing Client contract differs from official typed/raw client; no native bridge dependency |
@@ -43,7 +43,7 @@ model/backend certification.
 | structured.Limits InputTokens/OutputTokens | count before I/O; output SDK max_completion_tokens int64; zero/overflow invalid; overrun budget.ErrUsageExceeded, admission budget.ErrExhausted |
 | structured.Call[T] output/Usage InputTokens/OutputTokens/Known | SDK prompt/completion/total token metadata → validated consistent nonnegative uint64 counters; usage retained before refusal/incomplete/content/host validation errors; no content emitted on error |
 | Cohere.Config Model/Limits, query + ResultSet[TMeta] | SDK V2 model/query/documents/top_n=count; source document projection validated; invalid query ErrEmptyText; access checked before payload and after completion |
-| Cohere.Result Documents/Usage | index→original document, model-native score, stable descending order, prior scores observed, original resolver/BYOT metadata; search units independently admitted (SDK-L04); malformed rank preserves permitted error result, protection suppresses it |
+| Cohere.Result Documents/Usage | index→original document, model-native score, stable descending order, prior scores observed, original resolver/BYOT metadata; search units and input tokens independently admitted (SDK-L04); malformed rank preserves permitted error result, protection suppresses it |
 | SDK API/transport/decode errors | preserve SDK cause/type behind providerpolicy.SDKError safe Error(); status classes via public SDK status APIs, decode/body ErrProtocol, transport ErrUnavailable; caller cancellation/protection still wins and preserves causes |
 | legacy credentials/BaseURL/HTTPClient/Doer | removed from production adapter Config; host constructs borrowed concrete official client with public auth/URL/HTTP/retry settings; no adapter-owned client close/global config |
 
@@ -61,8 +61,8 @@ SDK-L06 verifies response cleanup when cancellation coincides with receipt of he
   decoded public DTO before admitting vectors. Missing and zero counts are unknown.
   Negative counts fail protocol validation. Late rejection retains valid usage.
 * Cohere hosts can reject long documents locally before the service can truncate
-  them. The SDK exposes search units as float64. At or above 2^53, integer
-  precision cannot be established and the adapter must not report exact units.
+  them. The SDK exposes search units and input tokens as float64. At or above 2^53, integer
+  precision cannot be established and the adapter must not report an exact count.
 * Cohere v2.20.1 sleeps on retryable responses even on its last attempt.
   Construct Config.SDK with rerank.NewSDK. Its HTTP middleware closes 408,
   429 and 5xx responses immediately and returns a core.APIError without reading

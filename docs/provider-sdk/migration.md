@@ -58,7 +58,7 @@ ranker, err := rerank.New[Meta](rerank.Config{SDK:sdk, Model:model, Limits:limit
 
 URL excludes `/v2`: V2.Rerank adds it. `rerank.DefaultBaseURL` now equals the SDK origin. All-document top_n is explicit; host selects
 final top-N. Partial responses reject and preserve observable billing. Scores are
-model-native, not probabilities. Reject documents above a host-defined limit before dispatch to avoid silent truncation. Search units ≥ 2^53 yield ErrProtocol and unknown billing.
+model-native, not probabilities. Reject documents above a host-defined limit before dispatch to avoid silent truncation. Search units or input tokens ≥ 2^53 yield ErrProtocol and leave that counter unknown; a valid other counter is kept.
 
 Host owns credentials, SDK/HTTP client, endpoints, transport and lifecycle. Do not
 mutate borrowed clients while calls run. Adapter overrides SDK retries per call

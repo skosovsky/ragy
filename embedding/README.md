@@ -47,7 +47,7 @@ prompt_tokens and Jina uses total_tokens. Billed units remain unknown. The Jina
 clients refuse a `null` vector component. The OpenAI SDK decodes it as zero before the
 adapter sees it, and the adapter does not detect this.
 Gemini text and multimodal adapters preserve decoded positive token counts on
-rejection and late cancellation. Missing and zero counters remain unknown. A zero value here does not mean zero consumption. Cohere observes search_units independently of ranked-result admission.
+rejection and late cancellation. Missing and zero counters remain unknown. A zero value here does not mean zero consumption. Cohere observes search_units and input_tokens independently of ranked-result admission; a zero received from Cohere is known.
 Cohere input/prefix retained with error is not reranked success; inspect the error
 and protected delivery before using scores. Prices and billing reconciliation are
 host-owned.

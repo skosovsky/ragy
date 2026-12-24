@@ -2,10 +2,10 @@ package rerank
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
-
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -54,7 +54,8 @@ func New[TMeta any](cfg Config) (*Client[TMeta], error) {
 }
 
 // Result retains the ordinary retrieval result and observed provider accounting.
-// BilledUnits are Cohere search units; input token counts are unavailable.
+// BilledUnits are Cohere search units. InputTokens are the billed input tokens or, without
+// them, the input tokens of the model. A counter that the answer lacks is unknown.
 type Result[TMeta any] struct {
 	Documents retrieval.ResultSet[TMeta]
 	Usage     embedding.Usage
@@ -113,6 +114,16 @@ func (c *Client[TMeta]) postRerank(
 	return decoded, nil
 }
 
+// complete tells a received zero from a missing or null field. The SDK decodes both to
+// zero, but its String returns the received JSON (SDK-L05). A null result is incomplete too.
+func complete(result *cohere.V2RerankResponseResultsItem) bool {
+	var received struct {
+		Index *int     `json:"index"`
+		Score *float64 `json:"relevance_score"`
+	}
+	return json.Unmarshal([]byte(result.String()), &received) == nil && received.Index != nil && received.Score != nil
+}
+
 func applyRerankResults[TMeta any](
 	normalizedDocs []retrieval.Document[TMeta],
 	decoded *cohere.V2RerankResponse,
@@ -124,7 +135,7 @@ func applyRerankResults[TMeta any](
 	out := make([]retrieval.Document[TMeta], len(normalizedDocs))
 	seen := make([]bool, len(normalizedDocs))
 	for _, result := range decoded.Results {
-		if result == nil || math.IsNaN(result.RelevanceScore) || math.IsInf(result.RelevanceScore, 0) {
+		if !complete(result) || math.IsNaN(result.RelevanceScore) || math.IsInf(result.RelevanceScore, 0) {
 			return nil, ragy.ErrProtocol
 		}
 		if result.Index < 0 || result.Index >= len(normalizedDocs) || seen[result.Index] {
@@ -232,10 +243,10 @@ func (c *Client[TMeta]) rerank(
 		return retrieval.PreserveResultOnError(rs, ragy.ErrProtocol, resolver)
 	}
 	observed, usageErr := readRerankUsage(decoded)
+	*usage = observed
 	if usageErr != nil {
 		return retrieval.PreserveResultOnError(rs, usageErr, resolver)
 	}
-	*usage = observed
 	if gateErr := ctx.Err(); gateErr != nil {
 		return retrieval.PreserveResultOnError(rs, gateErr, resolver)
 	}
@@ -246,7 +257,6 @@ func (c *Client[TMeta]) rerank(
 	if model, ok := decoded.GetExtraProperties()["model"]; ok && model != c.model {
 		return retrieval.PreserveResultOnError(rs, ragy.ErrProtocol, resolver)
 	}
-	// SDK-L05: required scalar absence decodes to zero; no public presence API.
 	out, err := applyRerankResults(normalizedDocs, decoded)
 	if err != nil {
 		return retrieval.PreserveResultOnError(rs, err, resolver)
@@ -257,17 +267,35 @@ func (c *Client[TMeta]) rerank(
 
 var _ retrieval.QueryReranker[any] = (*Client[any])(nil)
 
+// readRerankUsage keeps every valid counter, also next to an invalid one.
 func readRerankUsage(decoded *cohere.V2RerankResponse) (embedding.Usage, error) {
 	var usage embedding.Usage
-	// SDK-L04: 2^53 and 2^53+1 decode to the same float64. Reject ambiguous counts.
-	if decoded.Meta != nil && decoded.Meta.BilledUnits != nil && decoded.Meta.BilledUnits.SearchUnits != nil {
-		value := *decoded.Meta.BilledUnits.SearchUnits
-		if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 || value >= 1<<53 ||
-			math.Trunc(value) != value {
-			return usage, ragy.ErrProtocol
-		}
-		usage.BilledUnits = int64(value)
-		usage.BilledUnitsKnown = true
+	if decoded.Meta == nil {
+		return usage, nil
 	}
-	return usage, nil
+	var units, tokens *float64
+	if billed := decoded.Meta.BilledUnits; billed != nil {
+		units, tokens = billed.SearchUnits, billed.InputTokens
+	}
+	if tokens == nil && decoded.Meta.Tokens != nil {
+		tokens = decoded.Meta.Tokens.InputTokens
+	}
+	var unitsErr, tokensErr error
+	usage.BilledUnits, usage.BilledUnitsKnown, unitsErr = readCounter(units)
+	usage.InputTokens, usage.InputTokensKnown, tokensErr = readCounter(tokens)
+	if unitsErr != nil {
+		return usage, unitsErr
+	}
+	return usage, tokensErr
+}
+
+func readCounter(value *float64) (int64, bool, error) {
+	if value == nil {
+		return 0, false, nil
+	}
+	// SDK-L04: 2^53 and 2^53+1 decode to the same float64. Reject ambiguous counts.
+	if math.IsNaN(*value) || *value < 0 || *value >= 1<<53 || math.Trunc(*value) != *value {
+		return 0, false, ragy.ErrProtocol
+	}
+	return int64(*value), true, nil
 }

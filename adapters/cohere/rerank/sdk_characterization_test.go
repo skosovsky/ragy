@@ -6,9 +6,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	cohere "github.com/cohere-ai/cohere-go/v2"
+
+	"github.com/skosovsky/ragy/retrieval"
 )
 
 func TestSDKL04BillingPrecision(t *testing.T) {
@@ -28,8 +31,9 @@ func TestSDKL05AbsentScalars(t *testing.T) {
 	var dto cohere.V2RerankResponse
 	// Act.
 	err := json.Unmarshal([]byte(`{"results":[{}]}`), &dto)
-	// Assert: the public DTO loses required-field absence in v2.20.1.
-	if err != nil || len(dto.Results) != 1 || dto.Results[0].Index != 0 || dto.Results[0].RelevanceScore != 0 {
+	// Assert: the fields lose required-field absence in v2.20.1, only String keeps the received JSON.
+	if err != nil || len(dto.Results) != 1 || dto.Results[0].Index != 0 || dto.Results[0].RelevanceScore != 0 ||
+		dto.Results[0].String() != "{}" {
 		t.Fatalf("SDK-L05 changed: %v %+v", err, dto.Results)
 	}
 }
@@ -52,5 +56,32 @@ func TestSDKL08DecodeBarrier(t *testing.T) {
 	// Assert: no completed DTO/counter available on typed decode failure.
 	if err == nil || dto != nil {
 		t.Fatalf("SDK-L08 changed: %+v %v", dto, err)
+	}
+}
+
+func TestSDKL09TrailingAndRepeated(t *testing.T) {
+	const whole = `{"results":[{"index":1,"relevance_score":0.9},{"index":0,"relevance_score":0.1}]}`
+	for name, body := range map[string]string{
+		"text after the answer":   whole + `<html>`,
+		"object after the answer": whole + `{"results":[]}`,
+		"repeated index":          strings.Replace(whole, `"index":1`, `"index":7,"index":1`, 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			// Arrange.
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(w, body)
+			}))
+			defer server.Close()
+			client, err := New[struct{}](Config{SDK: newSDK("fixture", server.URL, nil), Model: "fixture-model"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Act.
+			out, err := client.Rerank(t.Context(), retrieval.UnrestrictedRead(), "query", fixtureDocs())
+			// Assert: the SDK hides the rest, the ranking is whole.
+			if err != nil || out.Len() != 2 || out.Documents()[0].ID != "b" || out.Documents()[1].ID != "a" {
+				t.Fatalf("SDK-L09 changed: %v %+v", err, out.Documents())
+			}
+		})
 	}
 }

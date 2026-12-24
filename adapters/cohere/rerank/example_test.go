@@ -36,7 +36,7 @@ func ExampleClient_RerankWithUsage() {
 	if err != nil {
 		panic(err)
 	}
-	ranker, err := rerank.New[struct{}](rerank.Config{SDK: sdk, Model: "fixture-model"})
+	ranker, err := rerank.New[struct{}](rerank.Config{SDK: sdk, Model: "rerank-v5.0-fast"})
 	if err != nil {
 		panic(err)
 	}
