@@ -12,7 +12,9 @@ use (
 	./adapters/pdf
 	./adapters/pgvector
 	./adapters/qdrant
+	./adapters/tei
 	./examples/conformance
+	./examples/local-models
 	./examples/planner
 	./examples/resilience
 	./integration/contexty

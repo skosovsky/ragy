@@ -3,13 +3,13 @@
 For OpenAI/Gemini/Cohere, the [SDK contract](../docs/provider-sdk/contract.md)
 and [limitations](../docs/provider-sdk/limitations.md) supersede the legacy HTTP
 transport/envelope/wire-byte promises below. Hosts inject SDK clients (use rerank.NewSDK for Cohere), per-call SDK
-retries are disabled, host owns redirects/transport retries and lifecycle. Only
-`adapters/openai/compatible` takes an address instead and refuses redirects itself. Gemini
+retries are disabled, host owns redirects/transport retries and lifecycle. Among
+the SDK adapters only `adapters/openai/compatible` takes an address instead and refuses redirects itself. Gemini
 embedding adapters retain positive values of
 `usageMetadata.promptTokenCount` (SDK-L03). Cohere integer
 billing precision is SDK float64-limited. No envelope reparsing/capture fallback.
-The legacy transport policy below still applies to the inventory-exempt Jina
-adapters. Identity, domain validation and core delivery guarantees are unchanged.
+The legacy transport policy below still applies to the Jina adapters and
+`adapters/tei/rerank`, which use no SDK. Identity, domain validation and core delivery guarantees are unchanged.
 
 # Provider identity, limits and accounting
 
@@ -24,7 +24,7 @@ reject `RequireRemoteTokenBound` before dispatch.
 
 | Setting | Unit and zero/default policy |
 |---|---|
-| `embedding.Limits.MaxInputs` | 128 ordered inputs; Cohere counts query plus documents, so at most 127 documents by default and MaxInputs=1 admits no nonempty rerank |
+| `embedding.Limits.MaxInputs` | 128 ordered inputs; Cohere counts query plus documents, so at most 127 documents by default and MaxInputs=1 admits no nonempty rerank. TEI rerank counts documents only, 32 by default |
 | `MaxInputBytes` | 1 MiB total UTF-8 text bytes; media adapters have additional payload admission |
 | `MaxRequestBytes` | 2 MiB marshaled JSON bytes, checked after marshaling |
 | `MaxResponseBytes` | 16 MiB retained wire bytes before decode |
@@ -50,7 +50,8 @@ the received field, because the SDK decodes `null` as zero (SDK-L10).
 Gemini text and multimodal adapters preserve decoded positive token counts on
 rejection and late cancellation. Missing and zero counters remain unknown. A zero value here does not mean zero consumption. Cohere observes search_units and input_tokens independently of ranked-result admission; a zero received from Cohere is known.
 Cohere input/prefix retained with error is not reranked success; inspect the error
-and protected delivery before using scores. Prices and billing reconciliation are
+and protected delivery before using scores. TEI rerank always
+reports unknown usage and follows the same rule for its input. Prices and billing reconciliation are
 host-owned.
 
 One exchange, no library retries. Standard HTTP clients disable redirects; custom

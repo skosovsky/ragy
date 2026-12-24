@@ -9,7 +9,7 @@ func TestEnvelopeNormalizationPolicy(t *testing.T) {
 		Value string `json:"value"`
 	}
 	// Act.
-	err := decodeObject(wire, &output)
+	err := decode(wire, &output)
 	// Assert: standard evolution/normalization is explicit, independent of unknown-field tolerance.
 	if err != nil || output.Value != "\ufffd" {
 		t.Fatalf("envelope policy: %q %v", output.Value, err)

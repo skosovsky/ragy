@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strings"
 	"unicode/utf8"
 
@@ -89,9 +90,10 @@ func (c *Client) ValidateTexts(ctx context.Context, texts []string) error {
 	return ctx.Err()
 }
 
-// Post performs exactly one bounded exchange and decodes exactly one JSON
-// object. Unknown fields are allowed for provider envelope evolution. Response
-// bodies, credentials and raw transport/decode errors never enter returned errors.
+// Post performs exactly one bounded exchange and decodes exactly one JSON object, or one
+// JSON array when out points to a slice. Unknown fields are allowed for provider envelope
+// evolution. Response bodies, credentials and raw transport/decode errors never enter
+// returned errors.
 func (c *Client) Post(ctx context.Context, path string, headers http.Header, body any, out any) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -157,7 +159,7 @@ func (c *Client) exchange(requestCtx context.Context, req *http.Request, out any
 	if int64(len(responseBody)) > c.limits.MaxResponseBytes {
 		return ragy.ErrProtocol
 	}
-	if err := decodeObject(responseBody, out); err != nil {
+	if err := decode(responseBody, out); err != nil {
 		return err
 	}
 	return requestCtx.Err()
@@ -187,9 +189,13 @@ func SanitizedError(ctx context.Context, err, errorClass error) error {
 	return errorClass
 }
 
-func decodeObject(body []byte, out any) error {
+func decode(body []byte, out any) error {
+	first := byte('{')
+	if target := reflect.TypeOf(out); target.Kind() == reflect.Pointer && target.Elem().Kind() == reflect.Slice {
+		first = '['
+	}
 	trimmed := bytes.TrimSpace(body)
-	if len(trimmed) == 0 || trimmed[0] != '{' {
+	if len(trimmed) == 0 || trimmed[0] != first {
 		return ragy.ErrProtocol
 	}
 	decoder := json.NewDecoder(bytes.NewReader(trimmed))
