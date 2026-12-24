@@ -1,6 +1,6 @@
 # Cohere reranking
 
-Official SDK pin: cohere-go/v2 v2.20.1. Inject `Config.SDK *rerank.SDK` built with `rerank.NewSDK(httpClient, options...)`; host owns token/endpoint/transport. V2.Rerank requests top_n=document count. Complete finite ranking preserves original documents/metadata/resolver/score history and protected delivery. Partial replies reject with error and independently observed billing. Scores are model-native, not probabilities. On HTTP 408, 429 and 5xx the adapter closes the body immediately to prevent a final SDK backoff. Inspect the status and headers via core.APIError. The body is not decoded. `Usage.BilledUnits` are search units. `Usage.InputTokens` are `billed_units.input_tokens` or, without them, `tokens.input_tokens`, which is not read otherwise; Cohere shows the former in its Rerank 5 example. A missing counter is unknown and a received zero is known. Counters must be nonnegative integers below 2^53. Larger values are ambiguous in the SDK float64 field and fail with ErrProtocol, which keeps the other valid counter. See ExampleClient_RerankWithUsage for a per-document host byte limit before dispatch. The service may truncate long documents.
+Official SDK pin: cohere-go/v2 v2.20.1. Inject `Config.SDK *rerank.SDK` built with `rerank.NewSDK(httpClient, options...)`; host owns token/endpoint/transport. V2.Rerank requests top_n=document count. Complete finite ranking preserves original documents/metadata/resolver/score history and protected delivery. Partial replies reject with error and independently observed billing. Scores are model-native, not probabilities. On HTTP 408, 429 and 5xx the adapter closes the body immediately to prevent a final SDK backoff. Inspect the status and headers via core.APIError. The body is not decoded. Any other status from 400 keeps `core.APIError` too, also when its body is cut off. `Usage.BilledUnits` are search units. `Usage.InputTokens` are `billed_units.input_tokens` or, without them, `tokens.input_tokens`, which is not read otherwise; Cohere shows the former in its Rerank 5 example. A missing counter is unknown and a received zero is known. Counters must be nonnegative integers below 2^53. Larger values are ambiguous in the SDK float64 field and fail with ErrProtocol, which keeps the other valid counter. See ExampleClient_RerankWithUsage for a per-document host byte limit before dispatch. The service may truncate long documents.
 
 ## Choose a model
 
@@ -17,7 +17,14 @@ Rerank reads raw text, so a change of the model needs no new index.
 - Scores of two models are not comparable. Cohere calls the scores of one Rerank 5 model
   consistent across queries. It describes no common scale for fast and pro. Check a threshold again
   after a change of the model. Do not merge results of two models by score.
-- Results are ordered by score. Equal scores keep the order of the input. A score of 0 is a
+- With an error, `Rerank` returns documents by these rules. The documents keep their old order, scores and `Rank`.
+  - No documents: no right to read, a cancellation, the deadline of the caller or `Limits.Timeout`, a blank question,
+    a zero `Client`.
+  - The valid documents: `retrieval.ValidateDocument` refuses a document, for example without an ID. This is checked
+    before the limits.
+  - All documents: any other error, for example a limit, a blank text, text that is not UTF-8, a status, a damaged answer
+    or the `Timeout` of your own `http.Client`.
+- Results are ordered by score, and `Rank` becomes the new place, from 1. Equal scores keep the order of the input. A score of 0 is a
   score. A missing or `null` index or score rejects the whole answer.
 - The service cuts a document to 4096 tokens by default. The adapter
   does not report the cut or `meta.warnings` of the answer. The context

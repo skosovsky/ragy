@@ -413,6 +413,7 @@ func TestRejectedBeforeTheNetwork(t *testing.T) {
 		"no documents":       {nil, "q", many(0), nil, 0},
 		"nil documents":      {nil, "q", nil, nil, 0},
 		"typed nil":          {nil, "q", (*sharedSet)(nil), nil, 0},
+		"set without texts":  {nil, "q", sharedSet{documents(), nil}, nil, 0},
 		"33 documents":       {nil, "q", many(33), ragy.ErrInvalidArgument, 33},
 		"documents":          {limits(embedding.Limits{MaxInputs: 2}), "q", documents(), ragy.ErrInvalidArgument, 3},
 		"bytes with query":   {limits(embedding.Limits{MaxInputBytes: 28}), "q", documents(), ragy.ErrInvalidArgument, 3},

@@ -24,7 +24,7 @@ reject `RequireRemoteTokenBound` before dispatch.
 
 | Setting | Unit and zero/default policy |
 |---|---|
-| `embedding.Limits.MaxInputs` | 128 ordered inputs; Cohere counts query plus documents, so at most 127 documents by default and MaxInputs=1 admits no nonempty rerank. TEI rerank counts documents only, 32 by default. Voyage contextual counts chunks or questions |
+| `embedding.Limits.MaxInputs` | 128 ordered inputs; Cohere counts query plus documents, so at most 127 documents by default and MaxInputs=1 admits no nonempty rerank. TEI rerank counts documents only, 32 by default, and so does Jina rerank, 128 by default. Voyage contextual counts chunks or questions |
 | `MaxInputBytes` | 1 MiB total UTF-8 text bytes; media adapters have additional payload admission |
 | `MaxRequestBytes` | 2 MiB marshaled JSON bytes, checked after marshaling |
 | `MaxResponseBytes` | 16 MiB retained wire bytes before decode |
@@ -49,9 +49,9 @@ and OpenAI embedding clients refuse a `null` vector component. For OpenAI this n
 the received field, because the SDK decodes `null` as zero (SDK-L10).
 Gemini text and multimodal adapters preserve decoded positive token counts on
 rejection and late cancellation. Missing and zero counters remain unknown. A zero value here does not mean zero consumption. Cohere observes search_units and input_tokens independently of ranked-result admission; a zero received from Cohere is known.
-Cohere input/prefix retained with error is not reranked success; inspect the error
-and protected delivery before using scores. TEI rerank always
-reports unknown usage and follows the same rule for its input. Prices and billing reconciliation are
+Documents that Cohere returns with an error are not a reranked success; inspect the error
+and protected delivery before using scores. TEI and Jina rerank follow the same rule. TEI always
+reports unknown usage, Jina keeps total_tokens of a rejected ranking. Prices and billing reconciliation are
 host-owned.
 
 One exchange, no library retries. Standard HTTP clients disable redirects; custom

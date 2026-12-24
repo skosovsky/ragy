@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -182,6 +183,7 @@ func TestV5DamagedAnswerGivesNoRanking(t *testing.T) {
 		"fractional index":    {strings.Replace(whole, `"index":0`, `"index":0.5`, 1), embedding.Usage{}},
 		"cut":                 {whole[:len(whole)/2], embedding.Usage{}},
 		"cut at the end":      {whole[:len(whole)-1], embedding.Usage{}},
+		"null":                {`null`, embedding.Usage{}},
 		"not JSON":            {`<html>secret</html>`, embedding.Usage{}},
 	} {
 		for _, model := range v5Models() {
@@ -384,5 +386,182 @@ func TestEveryKnownCounterIsKept(t *testing.T) {
 				t.Fatalf("%q, usage %+v, want %+v, %v", ids(out.Documents), out.Usage, c.want, err)
 			}
 		})
+	}
+}
+
+func TestRankIsTheNewPlace(t *testing.T) {
+	// Arrange: the first search has already numbered the documents.
+	docs := pages().Documents()
+	for i := range docs {
+		docs[i].Rank = i + 1
+	}
+	input := retrieval.NewResultSet(docs, retrieval.DocumentIDResolver[part]{})
+	places := func(rs retrieval.ResultSet[part]) []int {
+		var out []int
+		for _, d := range rs.Documents() {
+			out = append(out, d.Rank)
+		}
+		return out
+	}
+	s := &service{body: `{"results":[{"index":2,"relevance_score":0.9},` +
+		`{"index":1,"relevance_score":0.4},{"index":0,"relevance_score":0}]}`}
+	c := rankerOf(t, s, "rerank-v5.0-pro", embedding.Limits{})
+
+	// Act
+	out, err := c.Rerank(t.Context(), retrieval.UnrestrictedRead(), "question", input)
+	s.body = `{"results":[]}`
+	kept, damaged := c.Rerank(t.Context(), retrieval.UnrestrictedRead(), "question", input)
+
+	// Assert: a refused answer changes no place.
+	if err != nil || ids(out) != "cba" || !slices.Equal(places(out), []int{1, 2, 3}) {
+		t.Fatalf("%q %v, %v", ids(out), places(out), err)
+	}
+	if !errors.Is(damaged, ragy.ErrProtocol) || ids(kept) != "abc" || !slices.Equal(places(kept), []int{1, 2, 3}) {
+		t.Fatalf("%q %v, %v", ids(kept), places(kept), damaged)
+	}
+}
+
+func TestEqualScoresOfALongList(t *testing.T) {
+	// Arrange: a short list would hide an unstable sort.
+	const count = 32
+	docs := make([]retrieval.Document[part], count)
+	results := make([]string, count)
+	var even, odd []string
+	for i := range docs {
+		id := strconv.Itoa(i)
+		docs[i] = retrieval.Document[part]{ID: id, Content: "text"}
+		results[count-1-i] = `{"index":` + id + `,"relevance_score":0.` + strconv.Itoa(i%2+1) + `}`
+		if i%2 == 0 {
+			even = append(even, id)
+		} else {
+			odd = append(odd, id)
+		}
+	}
+	s := &service{body: `{"results":[` + strings.Join(results, ",") + `]}`}
+
+	// Act
+	out, err := rankerOf(t, s, "rerank-v5.0-fast", embedding.Limits{}).Rerank(t.Context(),
+		retrieval.UnrestrictedRead(), "question", retrieval.NewResultSet(docs, retrieval.DocumentIDResolver[part]{}))
+
+	// Assert
+	if err != nil || ids(out) != strings.Join(append(odd, even...), "") {
+		t.Fatalf("%q, %v", ids(out), err)
+	}
+}
+
+// hollow says that it has documents and gives none.
+type hollow struct{ retrieval.ResultSet[part] }
+
+func (hollow) Documents() []retrieval.Document[part] { return nil }
+
+func TestWhatComesBackWithoutACall(t *testing.T) {
+	with := func(second retrieval.Document[part]) retrieval.ResultSet[part] {
+		docs := pages().Documents()
+		docs[1] = second
+		return retrieval.NewResultSet(docs, retrieval.DocumentIDResolver[part]{})
+	}
+	noID := with(retrieval.Document[part]{Content: "text"})
+	two := retrieval.NewResultSet(
+		append(noID.Documents(), retrieval.Document[part]{ID: "d", Content: "text", Rank: -1}),
+		retrieval.DocumentIDResolver[part]{},
+	)
+	var none *hollow
+	for name, c := range map[string]struct {
+		docs   retrieval.ResultSet[part]
+		limits embedding.Limits
+		want   error
+		ids    string
+	}{
+		"no ID":                {noID, embedding.Limits{}, ragy.ErrMissingID, "ac"},
+		"two invalid":          {two, embedding.Limits{}, ragy.ErrMissingID, "ac"},
+		"no ID and over limit": {noID, embedding.Limits{MaxInputs: 2}, ragy.ErrMissingID, "ac"},
+		"over limit":           {pages(), embedding.Limits{MaxInputs: 3}, ragy.ErrInvalidArgument, "abc"},
+		"too many bytes":       {pages(), embedding.Limits{MaxInputBytes: 41}, ragy.ErrInvalidArgument, "abc"},
+		"blank text": {with(retrieval.Document[part]{ID: "b", Content: " \n"}), embedding.Limits{},
+			ragy.ErrInvalidArgument, "abc"},
+		"not UTF-8": {with(retrieval.Document[part]{ID: "b", Content: "\xff"}), embedding.Limits{},
+			ragy.ErrInvalidArgument, "abc"},
+		"set without documents": {hollow{pages()}, embedding.Limits{}, nil, ""},
+		"typed nil":             {none, embedding.Limits{}, nil, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			// Arrange
+			s := &service{body: `{}`}
+			client := rankerOf(t, s, v5Models()[0], c.limits)
+
+			// Act
+			out, err := client.RerankWithUsage(t.Context(), retrieval.UnrestrictedRead(), "q", c.docs)
+
+			// Assert
+			if !errors.Is(err, c.want) || ids(out.Documents) != c.ids || s.calls.Load() != 0 ||
+				out.Usage != (embedding.Usage{}) {
+				t.Fatalf("%q, %v, %d calls, %+v", ids(out.Documents), err, s.calls.Load(), out.Usage)
+			}
+		})
+	}
+}
+
+func TestTextsAreSentAsTheyAre(t *testing.T) {
+	// Arrange: 7 bytes of the question and 18 of the text are exactly the limit.
+	s := &service{body: `{"results":[{"index":0,"relevance_score":0.5}]}`}
+	client := rankerOf(t, s, v5Models()[0], embedding.Limits{MaxInputs: 2, MaxInputBytes: 25})
+	docs := retrieval.NewResultSet([]retrieval.Document[part]{{ID: "a", Content: "  text of a note\t "}},
+		retrieval.DocumentIDResolver[part]{})
+
+	// Act
+	_, err := client.Rerank(t.Context(), retrieval.UnrestrictedRead(), " what? ", docs)
+
+	// Assert
+	if err != nil || !strings.Contains(s.last, `"query":" what? ","documents":["  text of a note\t "]`) {
+		t.Fatalf("%v\n%s", err, s.last)
+	}
+}
+
+// revoking takes the right to read away while the documents are read.
+type revoking struct {
+	retrieval.ResultSet[part]
+
+	revoked *atomic.Bool
+}
+
+func (r revoking) Documents() []retrieval.Document[part] {
+	r.revoked.Store(true)
+	return r.ResultSet.Documents()
+}
+
+func TestRevokedWhileTheTextsArePrepared(t *testing.T) {
+	// Arrange
+	var revoked atomic.Bool
+	s := &service{body: `{}`}
+	client := rankerOf(t, s, v5Models()[0], embedding.Limits{})
+
+	// Act
+	out, err := client.Rerank(t.Context(), modelRead(t, &revoked), "q", revoking{pages(), &revoked})
+
+	// Assert
+	if !access.IsProtectionFailure(err) || !out.IsEmpty() || s.calls.Load() != 0 {
+		t.Fatalf("%q, %v, %d calls", ids(out), err, s.calls.Load())
+	}
+}
+
+func TestStatusIsKeptWhenItsBodyIsCutOff(t *testing.T) {
+	for _, status := range []int{400, 401, 403, 404, 422, 429, 500} {
+		// Arrange: the server promises 100 bytes and closes the connection earlier.
+		s := &service{status: status, header: http.Header{"Content-Length": {"100"}}, body: `{"message":"secret`}
+		client := rankerOf(t, s, v5Models()[0], embedding.Limits{})
+
+		// Act
+		out, err := client.Rerank(t.Context(), retrieval.UnrestrictedRead(), "q", pages())
+
+		// Assert
+		want := ragy.ErrInvalidArgument
+		if status == 429 || status == 500 {
+			want = ragy.ErrUnavailable
+		}
+		api, ok := errors.AsType[*core.APIError](err)
+		if !errors.Is(err, want) || !ok || api.StatusCode != status || ids(out) != "abc" || s.calls.Load() != 1 ||
+			strings.Contains(err.Error(), "secret") {
+			t.Errorf("%d: %q, %v, %d calls", status, ids(out), err, s.calls.Load())
+		}
 	}
 }

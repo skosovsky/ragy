@@ -13,6 +13,7 @@ probes = {
     "jina-dense": ("jina-embeddings-v3|jina-embeddings-v5-text-small|jina-embeddings-v5-text-nano",
                    "TestLiveProviderSmoke"),
     "jina-tensor": ("jina-colbert-v2", "TestLiveProviderSmoke"),
+    "jina-rerank": ("jina-reranker-v3.5", "TestLiveJinaRerank"),
     "gemini-dense": ("gemini-embedding-001|gemini-embedding-2", "TestLiveGemini"),
     "gemini-multimodal": ("gemini-embedding-2", "TestLiveGeminiMultimodal"),
     "voyage-contextual": ("voyage-context-4", "TestLiveVoyageContextual"),

@@ -17,6 +17,7 @@ use (
 	./examples/conformance
 	./examples/local-models
 	./examples/planner
+	./examples/rerankers
 	./examples/resilience
 	./integration/contexty
 )

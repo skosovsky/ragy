@@ -1,6 +1,7 @@
 package rerank
 
 import (
+	"io"
 	"net/http"
 	"slices"
 
@@ -57,5 +58,20 @@ func (s singleAttempt) Do(req *http.Request) (*http.Response, error) {
 		code >= http.StatusInternalServerError {
 		return nil, core.NewAPIError(code, response.Header.Clone(), response.Body.Close())
 	}
+	if code >= http.StatusBadRequest {
+		response.Body = errorBody{response.Body}
+	}
 	return response, nil
+}
+
+// errorBody ends early instead of failing. Otherwise the SDK loses the known status of an answer
+// whose body is cut off.
+type errorBody struct{ io.ReadCloser }
+
+func (b errorBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if err != nil {
+		err = io.EOF
+	}
+	return n, err
 }

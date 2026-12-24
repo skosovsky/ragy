@@ -15,6 +15,7 @@ import (
 	"github.com/cohere-ai/cohere-go/v2/core"
 	"github.com/cohere-ai/cohere-go/v2/option"
 
+	"github.com/skosovsky/ragy/internal/nilvalue"
 	"github.com/skosovsky/ragy/internal/providerpolicy"
 
 	ragy "github.com/skosovsky/ragy"
@@ -68,20 +69,18 @@ func emptyResultSet[TMeta any](resolver retrieval.IdentityResolver[TMeta]) retri
 	return retrieval.NewResultSet[TMeta](nil, resolver)
 }
 
-func (c *Client[TMeta]) prepareRerankPayload(
-	rs retrieval.ResultSet[TMeta],
-) ([]retrieval.Document[TMeta], []string, error) {
-	docs := rs.Documents()
-	payloadDocs := make([]string, 0, len(docs))
-	normalizedDocs := make([]retrieval.Document[TMeta], 0, len(docs))
+// validDocuments drops the documents that ValidateDocument refuses and keeps the first refusal.
+func validDocuments[TMeta any](docs []retrieval.Document[TMeta]) ([]retrieval.Document[TMeta], error) {
+	valid := make([]retrieval.Document[TMeta], 0, len(docs))
+	var defect error
 	for _, doc := range docs {
-		if err := retrieval.ValidateDocument(doc); err != nil {
-			return normalizedDocs, payloadDocs, ragy.WrapProjectionError(err, "rerank validate")
+		if err := retrieval.ValidateDocument(doc); err == nil {
+			valid = append(valid, doc)
+		} else if defect == nil {
+			defect = ragy.WrapProjectionError(err, "rerank validate")
 		}
-		normalizedDocs = append(normalizedDocs, doc)
-		payloadDocs = append(payloadDocs, doc.Content)
 	}
-	return normalizedDocs, payloadDocs, nil
+	return valid, defect
 }
 
 func (c *Client[TMeta]) postRerank(
@@ -160,14 +159,17 @@ func applyRerankResults[TMeta any](
 	sort.SliceStable(out, func(i, j int) bool {
 		return out[i].Score > out[j].Score
 	})
+	for i := range out {
+		out[i].Rank = i + 1
+	}
 
 	return out, nil
 }
 
-// Rerank implements retrieval.QueryReranker.
-// Nil or empty result sets are returned unchanged without error.
-// Empty query is a validation error and returns an empty ResultSet (input docs are not preserved).
-// Runtime and payload errors preserve the input ResultSet via retrieval.PreserveResultOnError.
+// Rerank implements retrieval.QueryReranker. An ordinary error comes with the documents of the
+// input and their old scores and places, except documents that ValidateDocument refuses. A blank
+// query, a zero client, a refused read, a cancellation of ctx and the timeout of Limits give no
+// documents.
 func (c *Client[TMeta]) Rerank(
 	ctx context.Context,
 	read access.Binding,
@@ -212,21 +214,27 @@ func (c *Client[TMeta]) rerank(
 	if strings.TrimSpace(query) == "" {
 		return emptyResultSet[TMeta](retrieval.ResolverFor(rs)), fmt.Errorf("%w: rerank query", ragy.ErrEmptyText)
 	}
-	if rs == nil || rs.IsEmpty() {
-		return emptyResultSet[TMeta](retrieval.ResolverFor(rs)), nil
-	}
-
-	if rs.Len() > c.limits.MaxInputs {
-		return retrieval.PreserveResultOnError(rs, ragy.ErrInvalidArgument, retrieval.ResolverFor(rs))
-	}
-	normalizedDocs, payloadDocs, err := c.prepareRerankPayload(rs)
 	resolver := retrieval.ResolverFor(rs)
-	if err != nil {
-		partial := retrieval.NewResultSet(normalizedDocs, resolver)
-		return retrieval.PreserveResultOnError(partial, err, resolver)
+	if nilvalue.IsNil(rs) {
+		return emptyResultSet[TMeta](resolver), nil
 	}
-
-	texts := append([]string{query}, payloadDocs...)
+	docs, err := validDocuments(rs.Documents())
+	if err != nil {
+		return retrieval.PreserveResultOnError(retrieval.NewResultSet(docs, resolver), err, resolver)
+	}
+	if len(docs) == 0 {
+		return emptyResultSet[TMeta](resolver), nil
+	}
+	// The set is read once: what is checked is also sent and comes back with an error.
+	rs = retrieval.NewResultSet(docs, resolver)
+	if len(docs) > c.limits.MaxInputs {
+		return retrieval.PreserveResultOnError(rs, ragy.ErrInvalidArgument, resolver)
+	}
+	texts := make([]string, 0, len(docs)+1)
+	texts = append(texts, query)
+	for _, doc := range docs {
+		texts = append(texts, doc.Content)
+	}
 	// The query participates in aggregate bytes; MaxInputs counts query plus documents.
 	if validationErr := providerpolicy.ValidateTexts(ctx, texts, c.limits); validationErr != nil {
 		return retrieval.PreserveResultOnError(rs, validationErr, resolver)
@@ -234,7 +242,7 @@ func (c *Client[TMeta]) rerank(
 	if gateErr := read.Check(ctx); gateErr != nil {
 		return emptyResultSet[TMeta](resolver), gateErr
 	}
-	decoded, err := c.postRerank(ctx, query, payloadDocs)
+	decoded, err := c.postRerank(ctx, query, texts[1:])
 	if err != nil {
 		return retrieval.PreserveResultOnError(rs, err, resolver)
 	}
@@ -257,7 +265,7 @@ func (c *Client[TMeta]) rerank(
 	if model, ok := decoded.GetExtraProperties()["model"]; ok && model != c.model {
 		return retrieval.PreserveResultOnError(rs, ragy.ErrProtocol, resolver)
 	}
-	out, err := applyRerankResults(normalizedDocs, decoded)
+	out, err := applyRerankResults(docs, decoded)
 	if err != nil {
 		return retrieval.PreserveResultOnError(rs, err, resolver)
 	}

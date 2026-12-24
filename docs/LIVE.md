@@ -14,6 +14,7 @@ NOT_RUN. Each invocation schedules one probe once. Use synthetic inputs.
 | openai-dense | OPENAI_API_KEY | RAGY_LIVE_PROVIDERS=1 |
 | jina-dense | JINA_API_KEY | RAGY_LIVE_PROVIDERS=1 and JINA_DENSE_MODEL set to jina-embeddings-v3, jina-embeddings-v5-text-small or jina-embeddings-v5-text-nano |
 | jina-tensor | JINA_API_KEY | RAGY_LIVE_PROVIDERS=1 |
+| jina-rerank | JINA_API_KEY | RAGY_LIVE_PROVIDERS=1. It sends one question with two short texts |
 | gemini-dense | GEMINI_API_KEY | RAGY_LIVE_GEMINI=1 and GEMINI_DENSE_MODEL set to gemini-embedding-001 or gemini-embedding-2. It sends text: run it once for each model of a [migration](../adapters/gemini/examples/migration/README.md) |
 | gemini-multimodal | GEMINI_API_KEY | RAGY_LIVE_GEMINI=1 and RAGY_GEMINI_IMAGE pointing to an absolute path to a small synthetic metadata-free PNG. It does not check text |
 | voyage-contextual | VOYAGE_API_KEY | RAGY_LIVE_PROVIDERS=1. It sends one group of two short texts |

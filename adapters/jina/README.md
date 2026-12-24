@@ -1,4 +1,6 @@
-# Jina encoding adapters
+# Jina adapters
+
+Three packages: `dense` and `tensor` encode texts, [`rerank`](#reranking) reorders documents that are already found.
 
 `dense.New` requires host-declared `embedding.Space`. `Space.Model` selects the profile:
 
@@ -49,7 +51,88 @@ approval limits and recovery.
 
 A component `null` in an answer is refused in both clients. It is never read as zero.
 
+## Reranking
+
+```go
+client, err := rerank.New[Meta](rerank.Config{APIKey: key, Model: "jina-reranker-v3.5", TopN: 5})
+// ...
+out, err := client.RerankWithUsage(ctx, read, question, found)
+```
+
+`found` comes from a protected search with the same `read`. The adapter sends `POST /v1/rerank` once with
+the question and the texts of all these documents. [example_test.go](rerank/example_test.go) runs against a local
+server. [rerankers](../../examples/rerankers/README.md) replaces one reranker by another without a new index.
+
+| Field of `rerank.Config` | Meaning |
+|---|---|
+| `APIKey` | Required. The adapter reads no environment variable |
+| `Model` | Required, only `jina-reranker-v3.5`. There is no default and no replacement. Other Jina rerankers give `ragy.ErrUnsupported` |
+| `BaseURL` | `https://api.jina.ai/v1` when empty |
+| `HTTPClient` | Optional. An `*http.Client` is copied, and the copy follows no redirect |
+| `TopN` | Keeps the best documents. Zero keeps all |
+| `Limits` | `MaxInputs` counts documents, 128 by default. `MaxInputBytes` counts the question and the documents together. The rest limits the request, the answer and the time |
+
+**One list, one call.** The model reads the question and all documents together, so a score depends on the
+other documents. The adapter refuses a list over `MaxInputs` and never divides it. Do not divide it
+yourself and join the parts by score: take fewer candidates.
+
+**Long texts.** Jina states 131,072 tokens for the question and all documents together, "with auto-truncation",
+and at most 8192 tokens for one document. The adapter always asks for these 8192, because the API schema and the page
+name different defaults. So a long list may be scored without a part of its text, and the
+answer does not say so. The request has no switch against it. The API also lists the error
+`INPUT_TOKEN_LIMIT_EXCEEDED` with status 400, which the adapter returns as `ragy.ErrInvalidArgument`. Which of the two
+happens was not checked with a call. The adapter does not count tokens. Divide long documents before the search and take fewer candidates.
+
+**Scores.**
+
+- Documents are ordered by score from high to low. Equal scores keep the order of the input. A document is found
+  by its `index`, so documents with the same text keep their own ID and metadata. `Rank` becomes the
+  new place, from 1.
+- Zero and negative scores are ordinary. A score is not a probability.
+- `ScoreSemantics` is `rerank.jina.jina-reranker-v3.5`. Do not compare these scores with those of another model
+  or merge the results of two calls by score. Choose a threshold on your own questions, and
+  again after a change of the model.
+- The adapter asks for every document, checks the whole answer and then applies `TopN`.
+
+**Usage.** `RerankWithUsage` reports `usage.total_tokens` as `InputTokens`. The number is kept when the
+ranking is refused but the answer was read to its end and is JSON. Otherwise usage is unknown, which is not zero:
+for example, the answer has no number, is cut off or larger than `MaxResponseBytes`, or the call was cancelled earlier. Billed units are always unknown.
+
+**License.** Jina publishes the weights under CC-BY-NC-4.0 and offers a commercial license separately. The
+service has its own terms, and its page limits the free tokens to non-commercial use. Whether you may use it, and whether the texts may be
+sent there, is your decision. The adapter does not check it.
+
+### Errors of the reranker
+
+The checks go in this order, and the first failure is returned. The service is called only after step 6.
+The error contains neither the text of the service nor its address.
+
+| Step | Failure | Error | Documents returned |
+|---|---|---|---|
+| 1 | No right to read, cancellation, the deadline of the caller or `Limits.Timeout`. This wins over every other failure | the error of the context or of the access policy | none |
+| 2 | Blank question | `ragy.ErrEmptyText` | none |
+| 3 | No documents | no error | none |
+| 4 | A document that `retrieval.ValidateDocument` refuses, for example without an ID or with a text changed after the search | `ragy.ErrProtocol` | the valid documents |
+| 5 | More documents than `Limits.MaxInputs` | `ragy.ErrInvalidArgument` | all |
+| 6 | A blank document, text that is not UTF-8, too many bytes | `ragy.ErrInvalidArgument` | all |
+| 7 | Your own `HTTPClient` fails with an error that matches `context.DeadlineExceeded` or `context.Canceled`, as after `http.Client.Timeout` | that error of the context | all |
+| 7 | Any other failure to send the request, or a redirect whose `Location` is not an address | `ragy.ErrUnavailable` | all |
+| 8 | Status 429 and any status from 500 | `ragy.ErrUnavailable` | all |
+| 8 | Any other status from 400, for example 401 for a refused key | `ragy.ErrInvalidArgument` | all |
+| 8 | A redirect, which is not followed, and any other status outside 2xx, or your own `HTTPClient` gave no answer | `ragy.ErrProtocol` | all |
+| 9 | A damaged answer, see below | `ragy.ErrProtocol` | all |
+
+- An answer is damaged, for example, when an index is repeated, missing or foreign, a score is missing, `null` or
+  not a number, the number of results differs, another model is named, the token count is negative, or the
+  answer is cut off or over the limit. No new score is used. An answer that names no model is accepted.
+- Returned documents keep their old order, `Rank` and scores, and `TopN` does not cut them.
+- There is one call, no repetition and no other provider. The adapter checks that the binding is valid before the
+  call and before the result is returned. It does not check the rights to each document.
+
 ## Sources
+
+Checked on 2026-12-24 for the reranker: the OpenAPI document of `https://api.jina.ai`,
+[Jina Reranker](https://jina.ai/reranker/) and [the model](https://jina.ai/models/jina-reranker-v3.5/).
 
 Checked on 2026-12-24 for v5: the OpenAPI document of `https://api.jina.ai`, version
 2026.12.22.1811, and [Jina embeddings](https://jina.ai/embeddings/). For v3 and ColBERT,
@@ -60,7 +143,7 @@ checked on 2026-10-06:
 
 Local fixtures run without provider access. For optional billable diagnostics,
 preview `JINA_DENSE_MODEL=jina-embeddings-v5-text-small make live-list LIVE_PROBE=jina-dense`
-or `make live-list LIVE_PROBE=jina-tensor` from the repository root. Follow the [diagnostic procedure](../../docs/LIVE.md)
+or `make live-list LIVE_PROBE=jina-tensor` or `make live-list LIVE_PROBE=jina-rerank` from the repository root. Follow the [diagnostic procedure](../../docs/LIVE.md)
 only with explicit approval, a separate test project and an enforced budget.
 Each probe requires `RAGY_LIVE_PROVIDERS=1` and `JINA_API_KEY`. The dense one also requires
 `JINA_DENSE_MODEL` with one of the three models. Without this

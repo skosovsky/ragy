@@ -169,14 +169,19 @@ func (c *Client[TMeta]) rerank(
 	if strings.TrimSpace(query) == "" {
 		return empty, ragy.ErrEmptyText
 	}
-	if nilvalue.IsNil(rs) || rs.IsEmpty() {
+	if nilvalue.IsNil(rs) {
 		return empty, nil
 	}
 	docs, err := validDocuments(rs.Documents())
 	if err != nil {
 		return retrieval.PreserveResultOnError(retrieval.NewResultSet(docs, resolver), err, resolver)
 	}
-	if rs.Len() > c.http.Limits().MaxInputs {
+	if len(docs) == 0 {
+		return empty, nil
+	}
+	// The set is read once: what is checked is also sent and comes back with an error.
+	rs = retrieval.NewResultSet(docs, resolver)
+	if len(docs) > c.http.Limits().MaxInputs {
 		return retrieval.PreserveResultOnError(rs, ragy.ErrInvalidArgument, resolver)
 	}
 	docs, err = c.exchange(ctx, read, query, docs)
