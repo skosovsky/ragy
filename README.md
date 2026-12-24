@@ -182,6 +182,7 @@ Inspect protection first and use only the returned ResultSet for partial deliver
 | Amounts from parsed tables and CSV | [Table cells example](examples/table-cells/README.md) |
 | Graph extraction/resolution/materialization and summaries | [Graph ingestion](graphingest/README.md), [graph summary](recipe/graphsummary/README.md) |
 | Local BM25, managed snapshots and persistent retrieval | [Lexical](lexical/README.md), [managed lexical](lexical/managed/README.md), [dense](dense/persistent/README.md), [tensor](tensor/README.md) |
+| Embeddings of your own server in the OpenAI format | [Compatible servers](adapters/openai/compatible/README.md) |
 | Provider space identity, limits, transport and usage | [Embedding/providers](embedding/README.md) |
 | Resource ledger and bounded recipes | [Budget](recipe/budget/README.md), [recipe](recipe/README.md) |
 | Payload-free synchronous instrumentation | [Observation](observation/README.md) |

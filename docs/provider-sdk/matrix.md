@@ -7,6 +7,7 @@ identity, credentials/HTTP transport/client lifecycle are host-owned.
 | Operation / old API | Public SDK API | ragy mapping/status | Evidence / migration consequence |
 |---|---|---|---|
 | OpenAI dense New APIKey/Model/Space/BaseURL/HTTPClient/Limits; Embed | Client.Embeddings.New | Implemented; SDK injection replaces credentials/URL/Doer; ordered string batch, float encoding, dimensions except ada-002 | dense HTTP fixtures; explicit metadata index/cardinality/model/dimension/finite admission; prompt_tokens known by field metadata; billed unknown |
+| OpenAI-compatible Config BaseURL/HTTPClient/APIKey/Space/SendDimensions/QueryPrefix/DocumentPrefix/Limits; Embed | NewEmbeddingService without the OPENAI_* environment | New profile next to dense; any host-declared model, optional key and dimensions, no default address | `adapters/openai/compatible` HTTP fixtures; same answer admission as dense through `internal/exchange` |
 | OpenAI structured New[T]/CountInputTokens/Call and recipe bindings | Client.Chat.Completions.New | Implemented; chat preserved, strict JSON schema/store=false/max_completion_tokens; host validator/tokenizer retained | structured request/recipe/extraction/summary/publication fixtures; schema before dispatch, usage before refusal/domain reject, protected admission/final delivery retained |
 | Gemini dense New/Space/Embed | Client.Models.EmbedContent, BackendGeminiAPI | Implemented; one batch, task types model001, text prefixes model2, output dimension | dense batch/local/adversarial fixtures; SDK-L03 positive prompt tokens retained even on vector rejection, no verified model echo; SDK-L01 byte representation change |
 | Gemini multimodal New/Space/Embed | Models.EmbedContent with Content.Parts/Blob | Implemented; model2 text and inline PNG/JPEG, up to six images, one vector per input | multimodal HTTP fixture asserts bytes, MIME, content order and count; no text-only substitute |
@@ -20,7 +21,7 @@ identity, credentials/HTTP transport/client lifecycle are host-owned.
 | Qdrant BYO Client bridge | Official [qdrant/go-client](https://github.com/qdrant/go-client) uses generated protobuf APIs | Inventory only; existing domain Client not directly implemented by SDK | README/Client interfaces require host mapping; no native driver added or interface deleted |
 | Elasticsearch BYO Client bridge | Official [elastic/go-elasticsearch](https://github.com/elastic/go-elasticsearch) | Inventory only; host mapping/response lifecycle required | existing Client contract differs from official typed/raw client; no native bridge dependency |
 | Neo4j BYO Runner bridge | Official [neo4j/neo4j-go-driver](https://github.com/neo4j/neo4j-go-driver) | Inventory only; host owns driver/session/transaction mapping | Runner contract differs from driver API; no new storage implementation |
-| internal/providerhttp | Remaining Jina dense/tensor consumers | Retained shared helper as inventory exception | OpenAI/Gemini/Cohere production imports removed; Gemini own wire client replaced by internal/binding; no stale HTTPClient production option |
+| internal/providerhttp | Remaining Jina dense/tensor consumers; URL, key and vector checks for OpenAI embeddings | Retained shared helper as inventory exception | OpenAI/Gemini/Cohere do not use its transport; Gemini own wire client replaced by internal/binding; no stale HTTPClient production option |
 
 Unsupported means adapter capability, not that an entire SDK lacks the feature.
 No mandatory prior operation is unavailable through the selected SDKs. No change
@@ -45,7 +46,7 @@ model/backend certification.
 | Cohere.Config Model/Limits, query + ResultSet[TMeta] | SDK V2 model/query/documents/top_n=count; source document projection validated; invalid query ErrEmptyText; access checked before payload and after completion |
 | Cohere.Result Documents/Usage | index→original document, model-native score, stable descending order, prior scores observed, original resolver/BYOT metadata; search units and input tokens independently admitted (SDK-L04); malformed rank preserves permitted error result, protection suppresses it |
 | SDK API/transport/decode errors | preserve SDK cause/type behind providerpolicy.SDKError safe Error(); status classes via public SDK status APIs, decode/body ErrProtocol, transport ErrUnavailable; caller cancellation/protection still wins and preserves causes |
-| legacy credentials/BaseURL/HTTPClient/Doer | removed from production adapter Config; host constructs borrowed concrete official client with public auth/URL/HTTP/retry settings; no adapter-owned client close/global config |
+| legacy credentials/BaseURL/HTTPClient/Doer | removed from production adapter Config except `openai/compatible`, which has BaseURL, HTTPClient and an optional APIKey; elsewhere the host constructs borrowed concrete official client with public auth/URL/HTTP/retry settings; no adapter-owned client close/global config |
 
 Embedding/completion/rerank operations are synchronous, with no adapter consumer
 stream API. Stopping a host consumer propagates its context cancellation through

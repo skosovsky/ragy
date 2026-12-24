@@ -2,14 +2,11 @@ package dense
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
-
-	"github.com/openai/openai-go/v3"
 
 	ragy "github.com/skosovsky/ragy"
 	root "github.com/skosovsky/ragy/dense"
@@ -64,24 +61,6 @@ func TestCredentialRejectedBeforeDispatch(t *testing.T) {
 	// Assert.
 	if client != nil || !errors.Is(err, ragy.ErrInvalidArgument) {
 		t.Fatal("credential admitted", err)
-	}
-}
-
-func TestMaterializationCancellationPreservesAccounting(t *testing.T) {
-	// Arrange: complete decoded envelope, then cancellation before materialization.
-	client := testClient(t, "https://provider.example/v1", embedding.Limits{})
-	var decoded openai.CreateEmbeddingResponse
-	if err := json.Unmarshal([]byte(`{"data":[],"usage":{"prompt_tokens":7}}`), &decoded); err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	// Act.
-	out, err := client.materialize(ctx, 1, decoded)
-	// Assert: context wins over rejected cardinality, payload suppressed, actual usage retained.
-	if !errors.Is(err, context.Canceled) || len(out.Embeddings) != 0 || !out.Usage.InputTokensKnown ||
-		out.Usage.InputTokens != 7 {
-		t.Fatalf("late gate: %#v %v", out, err)
 	}
 }
 

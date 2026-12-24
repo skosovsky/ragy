@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -120,6 +121,26 @@ func TestDuplicateAndMissingOutput(t *testing.T) {
 		}
 	}
 }
+func TestNumbersOfTheVectorAreNotGuessed(t *testing.T) {
+	for name, vector := range map[string]string{"null": `[1,null]`, "text": `["1",0]`, "logical": `[true,0]`} {
+		// Arrange
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"data":[{"index":0,"embedding":`+vector+`}],"usage":{"prompt_tokens":7}}`)
+		}))
+		client := testClient(t, server.URL, embedding.Limits{})
+
+		// Act
+		out, err := client.Embed(t.Context(), rootdense.Request{Inputs: []string{"a"}, Purpose: embedding.Query})
+		server.Close()
+
+		// Assert
+		if !errors.Is(err, ragy.ErrProtocol) || out.Embeddings != nil || out.Usage.InputTokens != 7 {
+			t.Errorf("%s: %+v, %v", name, out, err)
+		}
+	}
+}
+
 func TestUnknownUsage(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -260,6 +281,59 @@ func wireHandler(t *testing.T, _ embedding.Purpose) http.HandlerFunc {
 				`{"model":"text-embedding-3-small","data":[{"index":1,"embedding":[0,1]},{"index":0,"embedding":[1,0]}],"usage":{"prompt_tokens":7}}`,
 			),
 		)
+	}
+}
+
+// The oldest model has one width and does not know the dimensions field.
+func TestDimensionsAreNotSentToAda(t *testing.T) {
+	for model, sent := range map[string]bool{"text-embedding-ada-002": false, "text-embedding-3-small": true} {
+		// Arrange
+		var body map[string]any
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			w.WriteHeader(http.StatusBadRequest)
+		}))
+		space := testSpace()
+		space.Model, space.Dimension = model, 1536
+		client, err := New(Config{SDK: newSDK("secret", server.URL, nil), Space: space})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		// Act
+		_, err = client.Embed(t.Context(), rootdense.Request{Inputs: []string{"a"}, Purpose: embedding.Query})
+		server.Close()
+
+		// Assert
+		if _, found := body["dimensions"]; err == nil || body["model"] != model || found != sent {
+			t.Errorf("%s: %v, %v", model, body, err)
+		}
+	}
+}
+
+func TestOnlyStatus200IsAnAnswer(t *testing.T) {
+	const body = `{"data":[{"index":0,"embedding":[1,0]}],"usage":{"prompt_tokens":7}}`
+	for status, accepted := range map[int]bool{200: true, 201: false, 203: false, 302: false} {
+		// Arrange
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(status)
+			_, _ = io.WriteString(w, body)
+		}))
+		client, err := New(Config{SDK: newSDK("secret", server.URL, nil), Space: testSpace()})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		// Act
+		out, err := client.Embed(t.Context(), rootdense.Request{Inputs: []string{"a"}, Purpose: embedding.Query})
+		server.Close()
+
+		// Assert
+		if accepted != (err == nil) || accepted != (len(out.Embeddings) == 1) ||
+			(!accepted && !errors.Is(err, ragy.ErrProtocol)) || out.Usage.InputTokens != 7 {
+			t.Errorf("%d: %+v, %v", status, out, err)
+		}
 	}
 }
 

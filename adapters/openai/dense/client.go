@@ -3,17 +3,13 @@ package dense
 import (
 	"context"
 
-	"errors"
-	"net/http"
-
 	"github.com/openai/openai-go/v3"
-	"github.com/openai/openai-go/v3/option"
-
-	"github.com/skosovsky/ragy/internal/providerpolicy"
 
 	ragy "github.com/skosovsky/ragy"
+	"github.com/skosovsky/ragy/adapters/openai/internal/exchange"
 	rootdense "github.com/skosovsky/ragy/dense"
 	"github.com/skosovsky/ragy/embedding"
+	"github.com/skosovsky/ragy/internal/providerpolicy"
 )
 
 const smallDimension = 1536
@@ -84,119 +80,9 @@ func (c *Client) Embed(ctx context.Context, request rootdense.Request) (rootdens
 	if err := providerpolicy.ValidateTexts(ctx, request.Inputs, c.limits); err != nil {
 		return rootdense.Result{}, err
 	}
-	//nolint:exhaustruct_v5 // Domain text embeddings omit unrelated SDK options.
-	body := openai.EmbeddingNewParams{
-		Model: c.space.Model,
-		//nolint:exhaustruct_v5 // The SDK union selects ordered text input.
-		Input:          openai.EmbeddingNewParamsInputUnion{OfArrayOfStrings: request.Inputs},
-		EncodingFormat: openai.EmbeddingNewParamsEncodingFormatFloat,
-	}
-	if c.space.Model != "text-embedding-ada-002" {
-		body.Dimensions = openai.Int(int64(c.space.Dimension))
-	}
-	// SDK-L01: public representation cap, not wire retention.
-	if err := providerpolicy.Size(body, c.limits.MaxRequestBytes, ragy.ErrInvalidArgument); err != nil {
-		return rootdense.Result{}, err
-	}
-	ctx, cancel := context.WithTimeout(ctx, c.limits.Timeout)
-	defer cancel()
-	var httpResponse *http.Response
-	// Public SDK status observation only; no body capture or parser.
-	decoded, err := c.sdk.Embeddings.New(ctx, body, option.WithMaxRetries(0), option.WithResponseInto(&httpResponse))
-	if err != nil {
-		status := 0
-		if httpResponse != nil {
-			status = httpResponse.StatusCode
-		}
-		if apiErr, ok := errors.AsType[*openai.Error](err); ok {
-			status = apiErr.StatusCode
-		}
-
-		return rootdense.Result{}, providerpolicy.Failure(ctx, err, status)
-	}
-	if decoded == nil {
-		return rootdense.Result{}, ragy.ErrProtocol
-	}
-	return c.materialize(ctx, len(request.Inputs), *decoded)
-}
-
-func (c *Client) materialize(
-	ctx context.Context,
-	inputCount int,
-	decoded openai.CreateEmbeddingResponse,
-) (rootdense.Result, error) {
-	usage, err := readUsage(decoded)
-	if gateErr := ctx.Err(); gateErr != nil {
-		return rootdense.Result{Embeddings: nil, Usage: usage}, gateErr
-	}
-	if err != nil {
-		return rootdense.Result{Embeddings: nil, Usage: usage}, err
-	}
-	// SDK-L02: use public field metadata; never parse RawJSON to bypass SDK.
-	if decoded.JSON.Model.Valid() && decoded.Model != c.space.Model {
-		return rootdense.Result{Embeddings: nil, Usage: usage}, ragy.ErrProtocol
-	}
-	if decoded.JSON.Model.Raw() != "" && !decoded.JSON.Model.Valid() {
-		return rootdense.Result{Embeddings: nil, Usage: usage}, ragy.ErrProtocol
-	}
-	// SDK-L01: public representation cap, not wire retention.
-	if err := providerpolicy.Size(decoded, c.limits.MaxResponseBytes, ragy.ErrProtocol); err != nil {
-		return rootdense.Result{Embeddings: nil, Usage: usage}, err
-	}
-	data := decoded.Data
-	if len(data) != inputCount {
-		return rootdense.Result{Embeddings: nil, Usage: usage}, ragy.ErrProtocol
-	}
-	out := rootdense.Result{Embeddings: make([]rootdense.Embedding, inputCount), Usage: usage}
-	seen := make([]bool, inputCount)
-	for _, item := range data {
-		if err := ctx.Err(); err != nil {
-			return rootdense.Result{Embeddings: nil, Usage: usage}, err
-		}
-		if !item.JSON.Embedding.Valid() || !item.JSON.Index.Valid() || item.Index < 0 ||
-			item.Index >= int64(len(seen)) ||
-			seen[item.Index] {
-			return rootdense.Result{Embeddings: nil, Usage: usage}, ragy.ErrProtocol
-		}
-		vector := make([]float32, len(item.Embedding))
-		for i, v := range item.Embedding {
-			vector[i] = float32(v)
-		}
-		value := rootdense.Embedding{Space: c.space, Vector: vector}
-		if err := value.Validate(); err != nil {
-			return rootdense.Result{Embeddings: nil, Usage: usage}, ragy.ErrProtocol
-		}
-		out.Embeddings[item.Index] = value
-		seen[item.Index] = true
-	}
-	if err := ctx.Err(); err != nil {
-		return rootdense.Result{Embeddings: nil, Usage: usage}, err
-	}
-	return out, nil
+	return exchange.Embed(ctx, c.sdk.Embeddings, exchange.Profile{
+		Space: c.space, Limits: c.limits, SendDimensions: c.space.Model != "text-embedding-ada-002", SendFormat: true,
+	}, request.Inputs)
 }
 
 var _ rootdense.Embedder = (*Client)(nil)
-
-func readUsage(decoded openai.CreateEmbeddingResponse) (embedding.Usage, error) {
-	usage := unknownUsage()
-	if (decoded.Usage.JSON.PromptTokens.Raw() != "" && !decoded.Usage.JSON.PromptTokens.Valid()) ||
-		(decoded.Usage.JSON.TotalTokens.Raw() != "" && !decoded.Usage.JSON.TotalTokens.Valid()) {
-		return embedding.Usage{}, ragy.ErrProtocol
-	}
-	if decoded.Usage.JSON.TotalTokens.Valid() && decoded.Usage.TotalTokens < 0 {
-		return embedding.Usage{}, ragy.ErrProtocol
-	}
-	if decoded.Usage.JSON.PromptTokens.Valid() {
-		usage.InputTokens = decoded.Usage.PromptTokens
-		usage.InputTokensKnown = true
-	}
-
-	if err := usage.Validate(); err != nil {
-		return embedding.Usage{}, err
-	}
-	return usage, nil
-}
-
-func unknownUsage() embedding.Usage {
-	return embedding.Usage{InputTokens: 0, InputTokensKnown: false, BilledUnits: 0, BilledUnitsKnown: false}
-}

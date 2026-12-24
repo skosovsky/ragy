@@ -120,7 +120,9 @@ func compileArtifacts(t *testing.T, dir string, env, paths []string, version str
 	return imports
 }
 
-func consume(t *testing.T, source, version string, env []string, paths []string) {
+// consume uses a release from an external module. Examples newer than the last published
+// release are named by the caller, because the published archive does not have them.
+func consume(t *testing.T, source, version string, env []string, paths []string, examples ...string) {
 	t.Helper()
 	dir := t.TempDir()
 	command(t, dir, env, "go", "mod", "init", "example.invalid/releaseconsumer")
@@ -145,6 +147,15 @@ func consume(t *testing.T, source, version string, env []string, paths []string)
 	write(t, filepath.Join(dir, "cmd/demo/main.go"), example)
 	command(t, dir, env, "go", "run", "./cmd/demo")
 	checkResolvedModules(t, dir, env, paths, version)
+	for _, name := range examples {
+		folder := strings.ReplaceAll(filepath.Dir(name), "/", "-")
+		write(t, filepath.Join(dir, folder, "example_test.go"), read(t, filepath.Join(source, name)))
+		ran := command(t, dir, env, "go", "test", "-count=1", "-run=^Example$", "-v", "./"+folder)
+		if !strings.Contains(ran, "--- PASS: Example ") {
+			t.Fatalf("%s did not run\n%s", name, ran)
+		}
+		checkResolvedModules(t, dir, env, paths, version)
+	}
 	const bridge = libraryPath + "/examples/context-bridge"
 	command(t, dir, env, "go", "test", "-mod=mod", "-race", "-count=1", bridge+"/...")
 	checkResolvedModules(t, dir, env, paths, version)
@@ -193,7 +204,7 @@ func TestIntegrationReleaseArtifacts(t *testing.T) {
 	paths := artifactProxy(t, source, version, proxy)
 	env := candidateEnv(t, proxy)
 	// Act / Assert: actual external Go resolution, compilation and executable example.
-	consume(t, source, version, env, paths)
+	consume(t, source, version, env, paths, "adapters/openai/compatible/example_test.go")
 }
 
 func sourceCandidate(t *testing.T, root string) string {

@@ -4,8 +4,10 @@ Baseline fde95a0a25c597a6f7e168a98cef4a62e8166548. Implement before accepting
 fixtures. SDK pins updated from the public Go module registry on 2026-12-21. OpenAI v3.111.0,
 google.golang.org/genai v1.85.0, cohere-go/v2 v2.20.1.
 
-Hosts supply official OpenAI and Gemini clients. For Cohere, hosts use
-`rerank.NewSDK` with their HTTP client and public SDK options. In all cases, credentials, endpoint, transport, redirect
+`adapters/openai/compatible` is the exception to this paragraph: it takes an address, builds the SDK service itself,
+copies the HTTP client and refuses redirects. For the other packages
+hosts supply official OpenAI and Gemini clients. For Cohere, hosts use
+`rerank.NewSDK` with their HTTP client and public SDK options. In these cases, credentials, endpoint, transport, redirect
 policy and lifecycle remain host-owned. Adapters neither close nor mutate it.
 OpenAI and Cohere set per-operation public retry options to zero retries/one
 attempt; genai sets per-operation Attempts=1. Hosts must disable HTTP redirects

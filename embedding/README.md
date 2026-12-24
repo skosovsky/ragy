@@ -3,7 +3,8 @@
 For OpenAI/Gemini/Cohere, the [SDK contract](../docs/provider-sdk/contract.md)
 and [limitations](../docs/provider-sdk/limitations.md) supersede the legacy HTTP
 transport/envelope/wire-byte promises below. Hosts inject SDK clients (use rerank.NewSDK for Cohere), per-call SDK
-retries are disabled, host owns redirects/transport retries and lifecycle. Gemini
+retries are disabled, host owns redirects/transport retries and lifecycle. Only
+`adapters/openai/compatible` takes an address instead and refuses redirects itself. Gemini
 embedding adapters retain positive values of
 `usageMetadata.promptTokenCount` (SDK-L03). Cohere integer
 billing precision is SDK float64-limited. No envelope reparsing/capture fallback.
@@ -44,8 +45,8 @@ checked. Missing counters stay unknown with zero values; no estimates, inferred
 billing or price tables. Invalid counters reject protocol and do not become known.
 Unreadable, truncated or malformed JSON never becomes usage evidence. OpenAI uses
 prompt_tokens and Jina uses total_tokens. Billed units remain unknown. The Jina
-clients refuse a `null` vector component. The OpenAI SDK decodes it as zero before the
-adapter sees it, and the adapter does not detect this.
+and OpenAI embedding clients refuse a `null` vector component. For OpenAI this needs a second look at
+the received field, because the SDK decodes `null` as zero (SDK-L10).
 Gemini text and multimodal adapters preserve decoded positive token counts on
 rejection and late cancellation. Missing and zero counters remain unknown. A zero value here does not mean zero consumption. Cohere observes search_units and input_tokens independently of ranked-result admission; a zero received from Cohere is known.
 Cohere input/prefix retained with error is not reranked success; inspect the error
