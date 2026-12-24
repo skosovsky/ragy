@@ -148,6 +148,11 @@ func consume(t *testing.T, source, version string, env []string, paths []string,
 	command(t, dir, env, "go", "run", "./cmd/demo")
 	checkResolvedModules(t, dir, env, paths, version)
 	for _, name := range examples {
+		if !strings.HasSuffix(name, "_test.go") { // a command of a released module
+			command(t, dir, env, "go", "run", "-mod=mod", libraryPath+"/"+name)
+			checkResolvedModules(t, dir, env, paths, version)
+			continue
+		}
 		folder := strings.ReplaceAll(filepath.Dir(name), "/", "-")
 		write(t, filepath.Join(dir, folder, "example_test.go"), read(t, filepath.Join(source, name)))
 		ran := command(t, dir, env, "go", "test", "-count=1", "-run=^Example$", "-v", "./"+folder)
@@ -205,7 +210,7 @@ func TestIntegrationReleaseArtifacts(t *testing.T) {
 	env := candidateEnv(t, proxy)
 	// Act / Assert: actual external Go resolution, compilation and executable example.
 	consume(t, source, version, env, paths, "adapters/openai/compatible/example_test.go",
-		"adapters/tei/rerank/example_test.go")
+		"adapters/tei/rerank/example_test.go", "adapters/gemini/examples/migration")
 }
 
 func sourceCandidate(t *testing.T, root string) string {

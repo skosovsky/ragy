@@ -142,7 +142,9 @@ Keep one namespace per source, because a complete inventory covers the whole nam
 
 An executor publishes the manifest of one source. Replacing the whole index together with
 its encoder is a decision of the host. ragy has no migration coordinator. The
-[space switch example](../examples/space-switch/README.md) follows these rules.
+[space switch example](../examples/space-switch/README.md) follows these rules. The
+[Gemini example](../adapters/gemini/examples/migration/README.md) shows a short form for two real
+profiles.
 
 A pair is one encoder with its `dense.Space`, one ledger and one index. Define both pairs
 before the first run:

@@ -14,8 +14,8 @@ NOT_RUN. Each invocation schedules one probe once. Use synthetic inputs.
 | openai-dense | OPENAI_API_KEY | RAGY_LIVE_PROVIDERS=1 |
 | jina-dense | JINA_API_KEY | RAGY_LIVE_PROVIDERS=1 and JINA_DENSE_MODEL set to jina-embeddings-v3, jina-embeddings-v5-text-small or jina-embeddings-v5-text-nano |
 | jina-tensor | JINA_API_KEY | RAGY_LIVE_PROVIDERS=1 |
-| gemini-dense | GEMINI_API_KEY | RAGY_LIVE_GEMINI=1 |
-| gemini-multimodal | GEMINI_API_KEY | RAGY_LIVE_GEMINI=1 and RAGY_GEMINI_IMAGE pointing to an absolute path to a small synthetic metadata-free PNG |
+| gemini-dense | GEMINI_API_KEY | RAGY_LIVE_GEMINI=1 and GEMINI_DENSE_MODEL set to gemini-embedding-001 or gemini-embedding-2. It sends text: run it once for each model of a [migration](../adapters/gemini/examples/migration/README.md) |
+| gemini-multimodal | GEMINI_API_KEY | RAGY_LIVE_GEMINI=1 and RAGY_GEMINI_IMAGE pointing to an absolute path to a small synthetic metadata-free PNG. It does not check text |
 | cohere-rerank | COHERE_API_KEY | RAGY_PROVIDER_SMOKE=1 and COHERE_RERANK_MODEL set to rerank-v5.0-fast or rerank-v5.0-pro |
 
 The runner reads environment variables only. Never source a credentials file.
@@ -26,8 +26,8 @@ with FAIL. The runner suppresses raw child output. Record SHA, time, provider,
 model, attempt count and usage from the isolated project. Unknown spend stays
 unknown. A local reproduction of a defect belongs in the mandatory tests.
 
-For Cohere set COHERE_RERANK_MODEL and for Jina dense set JINA_DENSE_MODEL
-before previewing the individual probe. There is no default model. The
+For Cohere set COHERE_RERANK_MODEL, for Jina dense JINA_DENSE_MODEL and for Gemini
+dense GEMINI_DENSE_MODEL before previewing the individual probe. There is no default model. The
 catalogue lists alternatives. An individual preview requires
 one supported model. Diagnostic records include UTC time, revision, probe,
 model, status, reason and probe attempts. Known input tokens and billed

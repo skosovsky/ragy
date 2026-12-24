@@ -16,3 +16,6 @@ payloads must not be publicly logged.
 See [migration](../../docs/provider-sdk/migration.md), [contract](../../docs/provider-sdk/contract.md),
 [capability matrix](../../docs/provider-sdk/matrix.md), and [accepted limitations / upgrade checks](../../docs/provider-sdk/limitations.md).
 Local HTTP fixtures are offline evidence, not paid live certification.
+
+The spaces of gemini-embedding-001 and gemini-embedding-2 are incompatible. The
+[migration example](examples/migration/README.md) builds a second index, switches and goes back without a key.

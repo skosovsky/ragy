@@ -790,7 +790,7 @@ func TestReleaseExcludesOptionalProbes(t *testing.T) {
 		)
 		write(t, mk, []byte(data))
 		command(t, f.repo, nil, "git", "commit", "--no-gpg-sign", "-am", "trace")
-		for _, key := range []string{"RAGY_LIVE_PROVIDERS", "RAGY_LIVE_GEMINI", "RAGY_PROVIDER_SMOKE", "OPENAI_API_KEY", "JINA_API_KEY", "GEMINI_API_KEY", "COHERE_API_KEY", "JINA_DENSE_MODEL", "LIVE_CONFIRM", "LIVE_PROBE"} {
+		for _, key := range []string{"RAGY_LIVE_PROVIDERS", "RAGY_LIVE_GEMINI", "RAGY_PROVIDER_SMOKE", "OPENAI_API_KEY", "JINA_API_KEY", "GEMINI_API_KEY", "COHERE_API_KEY", "JINA_DENSE_MODEL", "GEMINI_DENSE_MODEL", "LIVE_CONFIRM", "LIVE_PROBE"} {
 			value := ""
 			if flags {
 				value = "1"

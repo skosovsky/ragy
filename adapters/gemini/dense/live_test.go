@@ -14,7 +14,11 @@ func TestLiveGemini(t *testing.T) {
 	if os.Getenv("RAGY_LIVE_GEMINI") != "1" || os.Getenv("GEMINI_API_KEY") == "" {
 		t.Fatal("opt-in live request requires RAGY_LIVE_GEMINI=1 and GEMINI_API_KEY")
 	}
-	space := profile("gemini-embedding-001")
+	model := os.Getenv("GEMINI_DENSE_MODEL")
+	if model == "" {
+		t.Fatal("GEMINI_DENSE_MODEL absent")
+	}
+	space := profile(model)
 	space.Dimension = 768
 	client, err := New(Config{SDK: newSDK(os.Getenv("GEMINI_API_KEY"), "", nil), Space: space})
 	if err != nil {

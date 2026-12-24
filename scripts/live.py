@@ -13,12 +13,13 @@ probes = {
     "jina-dense": ("jina-embeddings-v3|jina-embeddings-v5-text-small|jina-embeddings-v5-text-nano",
                    "TestLiveProviderSmoke"),
     "jina-tensor": ("jina-colbert-v2", "TestLiveProviderSmoke"),
-    "gemini-dense": ("gemini-embedding-001", "TestLiveGemini"),
+    "gemini-dense": ("gemini-embedding-001|gemini-embedding-2", "TestLiveGemini"),
     "gemini-multimodal": ("gemini-embedding-2", "TestLiveGeminiMultimodal"),
     "cohere-rerank": ("rerank-v5.0-fast|rerank-v5.0-pro", "TestLiveProviderSmoke"),
 }
 # Probes with several models need an explicit choice. There is no default.
-choices = {"cohere-rerank": "COHERE_RERANK_MODEL", "jina-dense": "JINA_DENSE_MODEL"}
+choices = {"cohere-rerank": "COHERE_RERANK_MODEL", "jina-dense": "JINA_DENSE_MODEL",
+           "gemini-dense": "GEMINI_DENSE_MODEL"}
 selection = os.getenv("LIVE_PROBE", "")
 listing = sys.argv[1:] == ["live-list"]
 

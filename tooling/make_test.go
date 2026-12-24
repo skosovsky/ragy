@@ -520,6 +520,7 @@ func TestDiagnosticPreviewNeedsAModel(t *testing.T) {
 		{"jina-dense", "JINA_DENSE_MODEL", []string{
 			"jina-embeddings-v3", "jina-embeddings-v5-text-small", "jina-embeddings-v5-text-nano",
 		}},
+		{"gemini-dense", "GEMINI_DENSE_MODEL", []string{"gemini-embedding-001", "gemini-embedding-2"}},
 	} {
 		// Arrange.
 		root := makeFixture(t)
