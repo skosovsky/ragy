@@ -65,7 +65,7 @@ func (s singleAttempt) Do(req *http.Request) (*http.Response, error) {
 }
 
 // errorBody ends early instead of failing. Otherwise the SDK loses the known status of an answer
-// whose body is cut off.
+// whose body is cut off (SDK-L12).
 type errorBody struct{ io.ReadCloser }
 
 func (b errorBody) Read(p []byte) (int, error) {

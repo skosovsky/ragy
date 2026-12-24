@@ -3,6 +3,7 @@ package rerank
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,9 @@ import (
 	"testing"
 
 	cohere "github.com/cohere-ai/cohere-go/v2"
+	cohereclient "github.com/cohere-ai/cohere-go/v2/client"
+	"github.com/cohere-ai/cohere-go/v2/core"
+	"github.com/cohere-ai/cohere-go/v2/option"
 
 	"github.com/skosovsky/ragy/retrieval"
 )
@@ -83,5 +87,27 @@ func TestSDKL09TrailingAndRepeated(t *testing.T) {
 				t.Fatalf("SDK-L09 changed: %v %+v", err, out.Documents())
 			}
 		})
+	}
+}
+
+func TestSDKL12CutOffErrorBody(t *testing.T) {
+	// Arrange: the official client without the transport of NewSDK.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "100")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, `{"message":"no`)
+	}))
+	defer server.Close()
+	client := cohereclient.NewClient(option.WithBaseURL(server.URL), option.WithToken("fixture"),
+		option.WithHTTPClient(server.Client()), option.WithMaxAttempts(1))
+
+	request := &cohere.V2RerankRequest{Model: "fixture-model", Query: "q", Documents: []string{"text"}}
+
+	// Act
+	_, err := client.V2.Rerank(t.Context(), request)
+
+	// Assert: the received status is lost.
+	if _, ok := errors.AsType[*core.APIError](err); ok || !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("SDK-L12 changed: %v", err)
 	}
 }

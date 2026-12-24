@@ -34,6 +34,12 @@ this entry, contract/matrix/docs and mapping. Replace with corrected-behavior
 assertions only after reproducing upstream correction. Never Skip/xfail a probe
 or reconstruct precision by marshaling a rounded DTO. Never use private SDK APIs.
 
+SDK-L12 — Cohere v2.20.1 rerank. The [error decoder](https://github.com/cohere-ai/cohere-go/blob/v2.20.1/internal/error_decoder.go)
+reads the whole body of a status from 400 first. When the body is cut off, it returns the read error and drops the
+received status, so `core.APIError` is missing. The transport of `NewSDK` ends such a body early instead of failing, and
+the status stays. `TestSDKL12CutOffErrorBody` pins the SDK, `TestStatusIsKeptWhenItsBodyIsCutOff` the adapter.
+Recheck on upgrade.
+
 SDK-L11 — OpenAI v3.111.0 / embeddings. The [request code](https://github.com/openai/openai-go/blob/v3.111.0/internal/requestconfig/requestconfig.go)
 returns an error only for a status from 400. A 2xx or 3xx with a whole body looks like an answer. Both embedding
 profiles accept only 200 and return ErrProtocol for the rest. A redirect whose `Location` is not an address fails inside
