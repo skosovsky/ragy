@@ -16,6 +16,7 @@ NOT_RUN. Each invocation schedules one probe once. Use synthetic inputs.
 | jina-tensor | JINA_API_KEY | RAGY_LIVE_PROVIDERS=1 |
 | gemini-dense | GEMINI_API_KEY | RAGY_LIVE_GEMINI=1 and GEMINI_DENSE_MODEL set to gemini-embedding-001 or gemini-embedding-2. It sends text: run it once for each model of a [migration](../adapters/gemini/examples/migration/README.md) |
 | gemini-multimodal | GEMINI_API_KEY | RAGY_LIVE_GEMINI=1 and RAGY_GEMINI_IMAGE pointing to an absolute path to a small synthetic metadata-free PNG. It does not check text |
+| voyage-contextual | VOYAGE_API_KEY | RAGY_LIVE_PROVIDERS=1. It sends one group of two short texts |
 | cohere-rerank | COHERE_API_KEY | RAGY_PROVIDER_SMOKE=1 and COHERE_RERANK_MODEL set to rerank-v5.0-fast or rerank-v5.0-pro |
 
 The runner reads environment variables only. Never source a credentials file.

@@ -8,8 +8,8 @@ the SDK adapters only `adapters/openai/compatible` takes an address instead and 
 embedding adapters retain positive values of
 `usageMetadata.promptTokenCount` (SDK-L03). Cohere integer
 billing precision is SDK float64-limited. No envelope reparsing/capture fallback.
-The legacy transport policy below still applies to the Jina adapters and
-`adapters/tei/rerank`, which use no SDK. Identity, domain validation and core delivery guarantees are unchanged.
+The legacy transport policy below still applies to the Jina adapters,
+`adapters/tei/rerank` and `adapters/voyage/contextual`, which use no SDK. Identity, domain validation and core delivery guarantees are unchanged.
 
 # Provider identity, limits and accounting
 
@@ -24,7 +24,7 @@ reject `RequireRemoteTokenBound` before dispatch.
 
 | Setting | Unit and zero/default policy |
 |---|---|
-| `embedding.Limits.MaxInputs` | 128 ordered inputs; Cohere counts query plus documents, so at most 127 documents by default and MaxInputs=1 admits no nonempty rerank. TEI rerank counts documents only, 32 by default |
+| `embedding.Limits.MaxInputs` | 128 ordered inputs; Cohere counts query plus documents, so at most 127 documents by default and MaxInputs=1 admits no nonempty rerank. TEI rerank counts documents only, 32 by default. Voyage contextual counts chunks or questions |
 | `MaxInputBytes` | 1 MiB total UTF-8 text bytes; media adapters have additional payload admission |
 | `MaxRequestBytes` | 2 MiB marshaled JSON bytes, checked after marshaling |
 | `MaxResponseBytes` | 16 MiB retained wire bytes before decode |
@@ -39,12 +39,12 @@ admission. PDF engines discover pages and extract elements before output admissi
 These are response/input/output limits, not peak RSS/CPU or a process sandbox.
 Hosts own process/container resource isolation and enforce cost/token policies.
 
-For OpenAI and Jina, valid usage observed after successful envelope decoding survives
+For OpenAI, Jina and Voyage, valid usage observed after successful envelope decoding survives
 rejected cardinality, model or vectors (including vector JSON type/float32 decode): embeddings are empty and error must be
 checked. Missing counters stay unknown with zero values; no estimates, inferred
 billing or price tables. Invalid counters reject protocol and do not become known.
 Unreadable, truncated or malformed JSON never becomes usage evidence. OpenAI uses
-prompt_tokens and Jina uses total_tokens. Billed units remain unknown. The Jina
+prompt_tokens, Jina and Voyage use total_tokens. Billed units remain unknown. The Jina, Voyage
 and OpenAI embedding clients refuse a `null` vector component. For OpenAI this needs a second look at
 the received field, because the SDK decodes `null` as zero (SDK-L10).
 Gemini text and multimodal adapters preserve decoded positive token counts on

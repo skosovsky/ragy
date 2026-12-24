@@ -12,6 +12,7 @@ Limits apply at named admission/delivery boundaries. They do not imply peak allo
 | Persistent catalog/payload byte caps | Individual serialized input bytes; explicit configuration. | Host separately bounds shape, aggregate storage and memory. |
 | embedding.Limits | Defaults: 128 inputs, 1 MiB total text, 2 MiB marshaled request, 16 MiB wire response, 8192 tensor rows, 30 seconds. Zero selects defaults; negatives reject. | JSON may allocate before shape checks; request cap is checked after marshaling. MaxVectorRows is not completion tokens or dense dimension. |
 | TEI rerank MaxInputs | Counts documents without the query, 32 by default as on the server. | The query counts in MaxInputBytes. The server has its own limits of the batch and of the body. |
+| Voyage contextual MaxInputs | Counts chunks or questions, 128 by default. Voyage itself allows 1000 groups, 16,000 chunks and 32,000 tokens in a request. | Tokens are checked only with the CountTokens callback of the host. A group is never divided. |
 | Cohere MaxInputs | Counts query plus documents: default admits 127 documents; MaxInputs=1 admits no nonempty rerank. | Provider request cardinality. |
 | Structured completion | Explicit positive per-call input/output token bounds and configured byte/duration bounds. | Host tokenizer counts the actual full envelope; schema callback is cooperative. |
 | Graph extraction MaxInputBytes | Source text bytes only. | Ontology, configuration and JSON framing are separate; CountInputTokens must account for the complete provider envelope. |

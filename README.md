@@ -185,6 +185,7 @@ Inspect protection first and use only the returned ResultSet for partial deliver
 | Local BM25, managed snapshots and persistent retrieval | [Lexical](lexical/README.md), [managed lexical](lexical/managed/README.md), [dense](dense/persistent/README.md), [tensor](tensor/README.md) |
 | Embeddings of your own server in the OpenAI format | [Compatible servers](adapters/openai/compatible/README.md) |
 | Reranking with your own Text Embeddings Inference server | [TEI](adapters/tei/README.md), [example with two servers](examples/local-models/README.md) |
+| Chunks encoded together with their document, Voyage | [Contextual embeddings](adapters/voyage/README.md), [example with two reports](adapters/voyage/examples/report/README.md) |
 | Provider space identity, limits, transport and usage | [Embedding/providers](embedding/README.md) |
 | Resource ledger and bounded recipes | [Budget](recipe/budget/README.md), [recipe](recipe/README.md) |
 | Payload-free synchronous instrumentation | [Observation](observation/README.md) |

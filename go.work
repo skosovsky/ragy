@@ -13,6 +13,7 @@ use (
 	./adapters/pgvector
 	./adapters/qdrant
 	./adapters/tei
+	./adapters/voyage
 	./examples/conformance
 	./examples/local-models
 	./examples/planner

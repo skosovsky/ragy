@@ -15,6 +15,7 @@ probes = {
     "jina-tensor": ("jina-colbert-v2", "TestLiveProviderSmoke"),
     "gemini-dense": ("gemini-embedding-001|gemini-embedding-2", "TestLiveGemini"),
     "gemini-multimodal": ("gemini-embedding-2", "TestLiveGeminiMultimodal"),
+    "voyage-contextual": ("voyage-context-4", "TestLiveVoyageContextual"),
     "cohere-rerank": ("rerank-v5.0-fast|rerank-v5.0-pro", "TestLiveProviderSmoke"),
 }
 # Probes with several models need an explicit choice. There is no default.

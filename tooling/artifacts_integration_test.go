@@ -210,7 +210,7 @@ func TestIntegrationReleaseArtifacts(t *testing.T) {
 	env := candidateEnv(t, proxy)
 	// Act / Assert: actual external Go resolution, compilation and executable example.
 	consume(t, source, version, env, paths, "adapters/openai/compatible/example_test.go",
-		"adapters/tei/rerank/example_test.go", "adapters/gemini/examples/migration")
+		"adapters/tei/rerank/example_test.go", "adapters/gemini/examples/migration", "adapters/voyage/examples/report")
 }
 
 func sourceCandidate(t *testing.T, root string) string {
