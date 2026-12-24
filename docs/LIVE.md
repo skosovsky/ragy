@@ -1,7 +1,7 @@
 # Optional provider diagnostics
 
 Use `make live-list` to preview the exact package, test and model without
-credentials or network access. Select one row with `make live-list LIVE_PROBE=jina-dense`.
+credentials or network access. Select one row with `JINA_DENSE_MODEL=jina-embeddings-v5-text-small make live-list LIVE_PROBE=jina-dense`.
 Only after explicit approval of the isolated project, spending limit and
 retry policy, inject just that row's variables through a secret manager and
 run `make test-live LIVE_PROBE=jina-dense LIVE_CONFIRM=approved`. Never
@@ -12,7 +12,7 @@ NOT_RUN. Each invocation schedules one probe once. Use synthetic inputs.
 | LIVE_PROBE | Key | Additional environment |
 |---|---|---|
 | openai-dense | OPENAI_API_KEY | RAGY_LIVE_PROVIDERS=1 |
-| jina-dense | JINA_API_KEY | RAGY_LIVE_PROVIDERS=1 |
+| jina-dense | JINA_API_KEY | RAGY_LIVE_PROVIDERS=1 and JINA_DENSE_MODEL set to jina-embeddings-v3, jina-embeddings-v5-text-small or jina-embeddings-v5-text-nano |
 | jina-tensor | JINA_API_KEY | RAGY_LIVE_PROVIDERS=1 |
 | gemini-dense | GEMINI_API_KEY | RAGY_LIVE_GEMINI=1 |
 | gemini-multimodal | GEMINI_API_KEY | RAGY_LIVE_GEMINI=1 and RAGY_GEMINI_IMAGE pointing to an absolute path to a small synthetic metadata-free PNG |
@@ -26,8 +26,9 @@ with FAIL. The runner suppresses raw child output. Record SHA, time, provider,
 model, attempt count and usage from the isolated project. Unknown spend stays
 unknown. A local reproduction of a defect belongs in the mandatory tests.
 
-For Cohere, set COHERE_RERANK_MODEL before previewing the individual
-probe. The catalogue lists alternatives. An individual preview requires
+For Cohere set COHERE_RERANK_MODEL and for Jina dense set JINA_DENSE_MODEL
+before previewing the individual probe. There is no default model. The
+catalogue lists alternatives. An individual preview requires
 one supported model. Diagnostic records include UTC time, revision, probe,
 model, status, reason and probe attempts. Known input tokens and billed
 units are reported independently, including for rejected responses.

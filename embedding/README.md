@@ -43,7 +43,9 @@ rejected cardinality, model or vectors (including vector JSON type/float32 decod
 checked. Missing counters stay unknown with zero values; no estimates, inferred
 billing or price tables. Invalid counters reject protocol and do not become known.
 Unreadable, truncated or malformed JSON never becomes usage evidence. OpenAI uses
-prompt_tokens and Jina uses total_tokens. Billed units remain unknown.
+prompt_tokens and Jina uses total_tokens. Billed units remain unknown. The Jina
+clients refuse a `null` vector component. The OpenAI SDK decodes it as zero before the
+adapter sees it, and the adapter does not detect this.
 Gemini text and multimodal adapters preserve decoded positive token counts on
 rejection and late cancellation. Missing and zero counters remain unknown. A zero value here does not mean zero consumption. Cohere observes search_units independently of ranked-result admission.
 Cohere input/prefix retained with error is not reranked success; inspect the error

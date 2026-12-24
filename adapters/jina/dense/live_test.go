@@ -15,11 +15,11 @@ func TestLiveProviderSmoke(t *testing.T) {
 	if os.Getenv("RAGY_LIVE_PROVIDERS") != "1" {
 		t.Fatal("opt-in live provider smoke disabled")
 	}
-	key := os.Getenv("JINA_API_KEY")
-	if key == "" {
-		t.Fatal("provider credentials absent")
+	key, model := os.Getenv("JINA_API_KEY"), os.Getenv("JINA_DENSE_MODEL")
+	if key == "" || model == "" {
+		t.Fatal("provider credentials or JINA_DENSE_MODEL absent")
 	}
-	c, err := New(Config{APIKey: key, Space: testSpace()})
+	c, err := New(Config{APIKey: key, Space: spaceOf(model, 32)})
 	if err != nil {
 		t.Fatal(err)
 	}

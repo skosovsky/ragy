@@ -71,6 +71,8 @@ func TestAdversarialResponses(t *testing.T) {
 		"empty":         `{"data":[{"index":0,"embeddings":[]}]}`,
 		"wrong-shape":   `{"data":[{"index":0,"embeddings":[[1]]}]}`,
 		"overflow":      `{"data":[{"index":0,"embeddings":[[1e999]]}]}`,
+		"null-row":      `{"data":[{"index":0,"embeddings":[null]}]}`,
+		"null-number":   `{"data":[{"index":0,"embeddings":[[1,null,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]]}]}`,
 		"nan":           `{"data":[{"index":0,"embeddings":[[NaN]]}]}`,
 		"model":         `{"model":"wrong","data":[{"index":0,"embeddings":[[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]]}]}`,
 		"usage":         `{"data":[{"index":0,"embeddings":[[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]]}],"usage":{"total_tokens":-1}}`,

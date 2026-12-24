@@ -10,12 +10,15 @@ import sys
 # Name, model and exact Go entrypoint. Each probe has its own package.
 probes = {
     "openai-dense": ("text-embedding-3-small", "TestLiveProviderSmoke"),
-    "jina-dense": ("jina-embeddings-v3", "TestLiveProviderSmoke"),
+    "jina-dense": ("jina-embeddings-v3|jina-embeddings-v5-text-small|jina-embeddings-v5-text-nano",
+                   "TestLiveProviderSmoke"),
     "jina-tensor": ("jina-colbert-v2", "TestLiveProviderSmoke"),
     "gemini-dense": ("gemini-embedding-001", "TestLiveGemini"),
     "gemini-multimodal": ("gemini-embedding-2", "TestLiveGeminiMultimodal"),
     "cohere-rerank": ("rerank-v5.0-fast|rerank-v5.0-pro", "TestLiveProviderSmoke"),
 }
+# Probes with several models need an explicit choice. There is no default.
+choices = {"cohere-rerank": "COHERE_RERANK_MODEL", "jina-dense": "JINA_DENSE_MODEL"}
 selection = os.getenv("LIVE_PROBE", "")
 listing = sys.argv[1:] == ["live-list"]
 
@@ -66,12 +69,12 @@ if selection not in probes:
 provider, package = selection.split("-", 1)
 directory = f"adapters/{provider}/{package}"
 model, test = probes[selection]
-if provider == "cohere":
-    chosen = os.getenv("COHERE_RERANK_MODEL")
+if selection in choices:
+    chosen = os.getenv(choices[selection])
     if chosen not in model.split("|"):
         model = "unknown"
         refuse("missing-profile")
-    env["COHERE_RERANK_MODEL"] = model = chosen
+    env[choices[selection]] = model = chosen
 if listing:
     print(selection, directory, test, model)
     sys.exit(0)

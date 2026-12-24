@@ -72,8 +72,8 @@ type embedRequest struct {
 	EmbeddingType string   `json:"embedding_type"`
 }
 type embedItem struct {
-	Index      *int        `json:"index"`
-	Embeddings [][]float32 `json:"embeddings"`
+	Index      *int                  `json:"index"`
+	Embeddings []providerhttp.Vector `json:"embeddings"`
 }
 type embedResponse struct {
 	Model json.RawMessage `json:"model"`
@@ -173,7 +173,7 @@ func (c *Client) materialize(ctx context.Context, inputCount int, decoded embedR
 		if len(item.Embeddings) > c.http.Limits().MaxVectorRows {
 			return roottensor.Result{Embeddings: nil, Usage: usage}, ragy.ErrProtocol
 		}
-		value := roottensor.Embedding{Space: c.space, Tokens: item.Embeddings}
+		value := roottensor.Embedding{Space: c.space, Tokens: rows(item.Embeddings)}
 		if err := value.Validate(); err != nil {
 			return roottensor.Result{Embeddings: nil, Usage: usage}, ragy.ErrProtocol
 		}
@@ -187,6 +187,14 @@ func (c *Client) materialize(ctx context.Context, inputCount int, decoded embedR
 }
 
 var _ roottensor.Embedder = (*Client)(nil)
+
+func rows(vectors []providerhttp.Vector) [][]float32 {
+	out := make([][]float32, len(vectors))
+	for i, vector := range vectors {
+		out[i] = vector
+	}
+	return out
+}
 
 func readUsage(decoded embedResponse) (embedding.Usage, error) {
 	usage := unknownUsage()

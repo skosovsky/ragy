@@ -430,6 +430,7 @@ echo "$PWD $*" >> "$HOME/marker"
 echo "private-fixture-value" >&2
 test -z "$OPENAI_API_KEY$GEMINI_API_KEY$COHERE_API_KEY$RAGY_LIVE_GEMINI$RAGY_GEMINI_IMAGE" || exit 11
 test "$RAGY_LIVE_PROVIDERS" = 1 || exit 12
+test "$JINA_DENSE_MODEL" = jina-embeddings-v5-text-nano || exit 14
 if test "$JINA_API_KEY" = wrong; then
   echo '{"Action":"build-fail","ImportPath":"example.invalid/fixture"}'
   exit 1
@@ -468,6 +469,7 @@ echo '{"Action":"pass","Test":"TestLiveProviderSmoke","Package":"github.com/skos
 			"RAGY_LIVE_GEMINI=1",
 			"RAGY_GEMINI_IMAGE=fake",
 			"RAGY_LIVE_PROVIDERS=1",
+			"JINA_DENSE_MODEL=jina-embeddings-v5-text-nano",
 		}
 		// Act.
 		out, err := cmd.CombinedOutput()
@@ -509,23 +511,38 @@ func TestOptionalFilesStayOutsideMandatoryDiscovery(t *testing.T) {
 	}
 }
 
-func TestCohereDiagnosticPreview(t *testing.T) {
-	// Arrange.
-	root := makeFixture(t)
-	write(t, filepath.Join(root, "scripts/live.py"), read(t, filepath.Join(repoRoot(t), "scripts/live.py")))
-	for _, model := range []string{"rerank-v5.0-fast", "rerank-v5.0-pro", "typo", ""} {
-		cmd := exec.CommandContext(t.Context(), "make", "live-list", "LIVE_PROBE=cohere-rerank")
-		cmd.Dir = root
-		cmd.Env = append(os.Environ(), "COHERE_RERANK_MODEL="+model)
-		// Act.
-		out, err := cmd.CombinedOutput()
-		// Assert.
-		if strings.HasPrefix(model, "rerank-") {
-			if err != nil || !strings.HasSuffix(strings.TrimSpace(string(out)), " "+model) {
-				t.Errorf("wrong preview: %s", out)
+func TestDiagnosticPreviewNeedsAModel(t *testing.T) {
+	for _, tc := range []struct {
+		probe, variable string
+		models          []string
+	}{
+		{"cohere-rerank", "COHERE_RERANK_MODEL", []string{"rerank-v5.0-fast", "rerank-v5.0-pro"}},
+		{"jina-dense", "JINA_DENSE_MODEL", []string{
+			"jina-embeddings-v3", "jina-embeddings-v5-text-small", "jina-embeddings-v5-text-nano",
+		}},
+	} {
+		// Arrange.
+		root := makeFixture(t)
+		write(t, filepath.Join(root, "scripts/live.py"), read(t, filepath.Join(repoRoot(t), "scripts/live.py")))
+		preview := func(model string) (string, error) {
+			cmd := exec.CommandContext(t.Context(), "make", "live-list", "LIVE_PROBE="+tc.probe)
+			cmd.Dir = root
+			cmd.Env = append(os.Environ(), tc.variable+"="+model)
+			out, err := cmd.CombinedOutput()
+			return strings.TrimSpace(string(out)), err
+		}
+		for _, model := range tc.models {
+			// Act.
+			out, err := preview(model)
+			// Assert.
+			if err != nil || !strings.HasSuffix(out, " "+model) {
+				t.Errorf("wrong preview of %s: %s", model, out)
 			}
-		} else if err == nil || !strings.Contains(string(out), "missing-profile") {
-			t.Error("invalid model accepted")
+		}
+		for _, model := range []string{"typo", "", strings.Join(tc.models, "|"), "jina-embeddings-v5-omni-small"} {
+			if out, err := preview(model); err == nil || !strings.Contains(out, "missing-profile") {
+				t.Errorf("%s accepted %q", tc.probe, model)
+			}
 		}
 	}
 }
@@ -549,13 +566,14 @@ func TestLiveProviderSmoke(t *testing.T){
 	for _, tc := range []struct{ key, want string }{{"fixture-success", "PASS"}, {"fixture-failure", "FAIL test-failed"}, {"fixture-skip", "FAIL skipped"}, {"", "NOT_RUN missing-profile"}} {
 		cmd := exec.CommandContext(t.Context(), "make", "test-live", "LIVE_PROBE=jina-dense", "LIVE_CONFIRM=approved")
 		cmd.Dir = root
-		cmd.Env = append(os.Environ(), "RELEASE_GATE=0", "JINA_API_KEY="+tc.key, "RAGY_LIVE_PROVIDERS=1")
+		cmd.Env = append(os.Environ(), "RELEASE_GATE=0", "JINA_API_KEY="+tc.key, "RAGY_LIVE_PROVIDERS=1",
+			"JINA_DENSE_MODEL=jina-embeddings-v5-text-small")
 		// Act.
 		out, err := cmd.CombinedOutput()
 		// Assert.
 		report := string(out)
 		if (err == nil) != (tc.want == "PASS") || !strings.Contains(report, tc.want) ||
-			!strings.Contains(report, "jina-dense jina-embeddings-v3") ||
+			!strings.Contains(report, "jina-dense jina-embeddings-v5-text-small") ||
 			!strings.Contains(report, "sha=") ||
 			strings.Contains(report, "fixture-") {
 			t.Errorf("bad status for %s", tc.want)

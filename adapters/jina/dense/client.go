@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 
 	ragy "github.com/skosovsky/ragy"
 	rootdense "github.com/skosovsky/ragy/dense"
@@ -14,11 +15,20 @@ import (
 
 const DefaultBaseURL = "https://api.jina.ai/v1"
 
+const (
+	modelV3      = "jina-embeddings-v3"
+	modelV5Small = "jina-embeddings-v5-text-small"
+	modelV5Nano  = "jina-embeddings-v5-text-nano"
+	maxDimension = 1024
+)
+
 // Doer must honor context and perform no hidden retries or redirects.
 type Doer = providerhttp.Doer
 
-// Config declares the host-owned space and finite local work limits. Model, when
-// supplied, must equal Space.Model. No normalization or remote token cap is inferred.
+// Config declares the host-owned space and finite local work limits. Space.Model selects
+// jina-embeddings-v3, jina-embeddings-v5-text-small or jina-embeddings-v5-text-nano and is
+// never replaced. Model, when supplied, must equal it. The adapter does not normalize
+// vectors and infers no remote token cap.
 type Config struct {
 	APIKey     string
 	Model      string
@@ -43,7 +53,7 @@ func New(cfg Config) (*Client, error) {
 	if err := cfg.Space.Validate(); err != nil {
 		return nil, err
 	}
-	if cfg.Space.Model != "jina-embeddings-v3" || cfg.Space.Dimension > 1024 {
+	if !supports(cfg.Space) {
 		return nil, ragy.ErrUnsupported
 	}
 	if cfg.BaseURL == "" {
@@ -58,6 +68,23 @@ func New(cfg Config) (*Client, error) {
 	return &Client{apiKey: cfg.APIKey, space: cfg.Space, http: client}, nil
 }
 
+// supports admits a model only with the dimensions that it was trained for. The service
+// itself takes any dimension up to 1024, also one wider than the nano model.
+func supports(space embedding.Space) bool {
+	switch space.Model {
+	case modelV3:
+		return space.Dimension <= maxDimension
+	case modelV5Small:
+		return space.Dimension == maxDimension || slices.Contains(v5Dimensions(), space.Dimension)
+	case modelV5Nano:
+		return slices.Contains(v5Dimensions(), space.Dimension)
+	default:
+		return false
+	}
+}
+
+func v5Dimensions() []int { return []int{32, 64, 128, 256, 512, 768} }
+
 // Space returns the host-declared identity, not a remote revision attestation.
 func (c *Client) Space() embedding.Space { return c.space }
 
@@ -67,11 +94,13 @@ type embedRequest struct {
 	Dimensions    int      `json:"dimensions,omitempty"`
 	Task          string   `json:"task"`
 	EmbeddingType string   `json:"embedding_type"`
-	LateChunking  bool     `json:"late_chunking"`
+	Normalized    *bool    `json:"normalized,omitempty"`
+	Truncate      *bool    `json:"truncate,omitempty"`
+	LateChunking  *bool    `json:"late_chunking,omitempty"`
 }
 type embedItem struct {
-	Index     *int      `json:"index"`
-	Embedding []float32 `json:"embedding"`
+	Index     *int                `json:"index"`
+	Embedding providerhttp.Vector `json:"embedding"`
 }
 type embedResponse struct {
 	Model json.RawMessage `json:"model"`
@@ -104,7 +133,15 @@ func (c *Client) Embed(ctx context.Context, request rootdense.Request) (rootdens
 		Dimensions:    c.space.Dimension,
 		Task:          "",
 		EmbeddingType: "",
-		LateChunking:  false,
+		Normalized:    nil,
+		Truncate:      nil,
+		LateChunking:  nil,
+	}
+	if c.space.Model == modelV3 {
+		body.LateChunking = new(false)
+	} else {
+		// Stated, so that a new default of the service changes no vector silently.
+		body.Normalized, body.Truncate = new(true), new(false)
 	}
 	body.EmbeddingType = "float"
 	switch request.Purpose {
