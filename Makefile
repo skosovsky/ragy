@@ -67,3 +67,30 @@ release-finish:
 
 release-abandon:
 	@./scripts/release.sh abandon
+
+.PHONY: setup build vet fmt check run
+ifneq ($(wildcard .tools/bin/golangci-lint),)
+export PATH := $(CURDIR)/.tools/go/bin:$(CURDIR)/.tools/bin:$(PATH)
+endif
+ifneq ($(wildcard .tools/pdf/bin/python),)
+export RAGY_PDF_PYTHON ?= $(CURDIR)/.tools/pdf/bin/python
+endif
+
+setup:
+	@bash scripts/setup.sh
+
+build vet fmt:
+	@for module in $(MODULES); do \
+		printf '\n[%s] %s\n' "$@" "$$module"; \
+		(cd "$$module" && if [ "$@" = fmt ]; then golangci-lint fmt; else go $@ ./...; fi) || exit $$?; \
+	done
+
+# Keep the development gate independent of Docker and external services.
+check:
+	@$(MAKE) build
+	@$(MAKE) vet
+	@$(MAKE) lint
+	@$(MAKE) test
+
+run:
+	@go run ./examples/local-bm25
