@@ -397,10 +397,14 @@ func TestFailedPublicationKeepsTheVectors(t *testing.T) {
 	if err != nil || len(index) != 1 {
 		t.Fatal(index, err)
 	}
-	f.must(t, os.Chmod(index[0], 0o500))
+	// A regular file blocks directory traversal even for a container running as root.
+	saved := index[0] + ".saved"
+	f.must(t, os.Rename(index[0], saved))
+	f.must(t, os.WriteFile(index[0], nil, 0o600))
 	failed := f.host.build(t.Context(), f.new)
 	spent := f.new.encoder.spent().Documents
-	f.must(t, os.Chmod(index[0], 0o700))
+	f.must(t, os.Remove(index[0]))
+	f.must(t, os.Rename(saved, index[0]))
 
 	// Act
 	_, err = f.host.move(t.Context(), f.new, questions())
