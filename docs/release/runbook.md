@@ -3,7 +3,13 @@
 Use Bash, Git, Python 3.10+, Make, Go, golangci-lint and govulncheck v1.11.0.
 Keep the tracked tree and index clean. Save the full tested SHA on main.
 Use an isolated test environment for databases and PDF. Never use production credentials.
-Keep the console log outside both checkouts.
+Keep the console log outside both checkouts. After `make setup`, make the
+tools available to the isolated source and candidate as well:
+
+```sh
+export PATH="$PWD/.tools/go/bin:$PWD/.tools/bin:$PATH"
+export RAGY_PDF_PYTHON="$PWD/.tools/pdf/bin/python"
+```
 
 ```sh
 set -e
@@ -29,7 +35,7 @@ make release RELEASE_SOURCE="$source_sha"
 ```
 
 Check the SHA and all test outcomes before running the last command. A skipped
-required test blocks release. CI runs `make vuln`, `make lint`, `make test`,
+required test blocks release. After setup and PDF checks, CI runs `make check`, `make vuln`,
 `make test-integration` and `make test-e2e` in that order. The scanner must report
 a valid, nonzero UTC database timestamp. Run coverage, fuzzing and benchmarks
 as part of the full release checks above.

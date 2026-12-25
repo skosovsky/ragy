@@ -45,7 +45,7 @@ Recipes use tools from PATH and explicitly propagate command failures.
 Install the pinned scanner with the same Go toolchain used for the build
 (`go install golang.org/x/vuln/cmd/govulncheck@v1.11.0`). The unit suite uses it
 with a local synthetic database, a marker call and a clean control.
-CI runs lint, fresh unit tests, integration and e2e sequentially. Release
+CI runs setup, PDF checks, check, vuln, integration and e2e sequentially. Release
 acceptance also requires the [full matrix](release/runbook.md). Keep stdout
 and stderr outside the checkout. The test profiles report unselected names,
 Go JSON events including skip messages, and per-module exit status. Coverage
