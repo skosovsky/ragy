@@ -9,10 +9,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"reflect"
 
 	"io"
+	"maps"
 	"math"
+	"math/big"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -388,12 +389,54 @@ func matchesEnvelope(raw []byte, msg contexty.Message, registry *contexty.Extens
 	return sameJSON(raw, encoded)
 }
 
-func sameJSON(raw, encoded []byte) bool {
+// sameJSON reports whether the encoding of the decoded value keeps the stored one.
+func sameJSON(stored, encoded []byte) bool {
 	var left, right any
-	a, b := json.NewDecoder(bytes.NewReader(raw)), json.NewDecoder(bytes.NewReader(encoded))
+	a, b := json.NewDecoder(bytes.NewReader(stored)), json.NewDecoder(bytes.NewReader(encoded))
 	a.UseNumber()
 	b.UseNumber()
-	return a.Decode(&left) == nil && b.Decode(&right) == nil && reflect.DeepEqual(left, right)
+	return a.Decode(&left) == nil && b.Decode(&right) == nil && sameValue(left, right)
+}
+
+func sameValue(left, right any) bool {
+	switch a := left.(type) {
+	case map[string]any:
+		b, ok := right.(map[string]any)
+		return ok && maps.EqualFunc(a, b, sameValue)
+	case []any:
+		b, ok := right.([]any)
+		return ok && slices.EqualFunc(a, b, sameValue)
+	case json.Number:
+		b, ok := right.(json.Number)
+		return ok && sameNumber(a, b)
+	default:
+		return left == right
+	}
+}
+
+// sameNumber ignores the spelling of a stored fraction or exponent: a store may
+// rewrite 3.2e-7 as 0.00000032. A stored integer literal must keep its exact
+// value, so a host type that rounds a large integer is rejected. Go encodes a
+// float as its shortest decimal, so the literal may equal that decimal or the
+// exact value of the float.
+func sameNumber(stored, encoded json.Number) bool {
+	if stored == encoded {
+		return true
+	}
+	// Bound the encoded number too: a custom host encoder can write any exponent.
+	if validateJSONScalar(encoded) != nil {
+		return false
+	}
+	if strings.ContainsAny(stored.String(), ".eE") {
+		a, storedErr := stored.Float64()
+		b, encodedErr := encoded.Float64()
+		return storedErr == nil && encodedErr == nil && a == b
+	}
+	exact, storedOK := new(big.Rat).SetString(stored.String())
+	decimal, encodedOK := new(big.Rat).SetString(encoded.String())
+	value, err := encoded.Float64()
+	return storedOK && encodedOK && err == nil &&
+		(exact.Cmp(decimal) == 0 || exact.Cmp(new(big.Rat).SetFloat64(value)) == 0)
 }
 
 // Decode requires exactly one sidecar and verifies it against the actual decoded message text.

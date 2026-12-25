@@ -36,7 +36,7 @@ after all its tags resolve, set `RAGY_PUBLISHED_VERSION` for the E2E command.
 ## Using the shared message projection
 
 The checkout pairs ragy and integration/contexty from one tree with contexty
-v0.14.0 and memy v0.4.2. See [migration](../../docs/context-bridge-migration.md).
+v0.14.2 and memy v0.5.1. See [migration](../../docs/context-bridge-migration.md).
 Use Options.Message for the role, message ID, formatting and four limits.
 JSONBytes applies to both public and durable forms. Set Options.ExpectedScale
 for measured scores. A mismatch returns memy.ErrUnsupported. An oversized

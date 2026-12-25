@@ -1,7 +1,7 @@
-github.com/aws/aws-sdk-go-v2 v1.51.1 h1:o3MZY/n+xd3EEGbe2gWho624rrtmNHIVAvWd6Mw0tvU=
-github.com/aws/aws-sdk-go-v2 v1.51.1/go.mod h1:ILWYzcI7WQOf7NlSivEDCPFAwKC/hQe0p/OxP0rNDvM=
-github.com/aws/smithy-go v1.31.2 h1:jJrhCt04FIToGIgaGlXMXSyT1i0UZ5jYTrQ561hCm9Y=
-github.com/aws/smithy-go v1.31.2/go.mod h1:ETKfyR6YQKD5kMM7NCLBFaL1TuQ+X9hLTHdy8IM7JTg=
+github.com/aws/aws-sdk-go-v2 v1.51.2 h1:qctFgj+9zkrTcCOqHm5ZlrXToyVXLPUYF2uFSO4ZGfY=
+github.com/aws/aws-sdk-go-v2 v1.51.2/go.mod h1:w2QxbADxvPZZyTa2RUgI+/pPbAHdp6q9fi5tDcNVIEE=
+github.com/aws/smithy-go v1.32.1 h1:JJPMm35jm+MYie9U2qBYziZyIaAQtz5JCG3G8f/Ck/o=
+github.com/aws/smithy-go v1.32.1/go.mod h1:ETKfyR6YQKD5kMM7NCLBFaL1TuQ+X9hLTHdy8IM7JTg=
 github.com/cohere-ai/cohere-go/v2 v2.20.1 h1:AVjj7wpN8P3YYfv9vBfIvR4JTlwRRApuM9p9F2TXtJk=
 github.com/cohere-ai/cohere-go/v2 v2.20.1/go.mod h1:jKyBrZhf2GXmeH5+He80VkvYxydy4uDSUT4IKZTgQW0=
 github.com/davecgh/go-spew v1.1.0 h1:ZDRjVQ15GmhC3fiQ8ni8+OwkZQO4DARzQgrnXU1Liz8=

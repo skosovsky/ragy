@@ -40,7 +40,8 @@ is normalized in memory. Rewrites and alternate recipients are rejected.
 Local bare repositories are for fixtures only.
 
 Break increments the highest remote v0 minor and resets patch. v2 needs a path
-migration. Track docs/releases/<version>/NOTICE.md in the selected commit.
+migration. Track docs/releases/<version>/NOTICE.md in the selected commit,
+for example the [v0.12.0 notice](../releases/v0.12.0/NOTICE.md).
 Missing notice, invalid module inventory, incompatible main and existing tags
 stop preparation. The isolated checkout pins internal requirements, removes
 development replacements and checks final archives with GOWORK off and a

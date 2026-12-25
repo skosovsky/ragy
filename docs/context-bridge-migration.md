@@ -1,22 +1,61 @@
 # Updating the context bridge
 
+All changes of the release are in the [v0.12.0 notice](releases/v0.12.0/NOTICE.md).
+
 Use one ragy release for the root, integration/contexty and the optional
 examples/context-bridge module. The v0.11.1 control uses its original example
 and does not include the new module. Development uses local replacements.
 External consumers install the matched published modules without replacements.
-The tested dependency profile is contexty v0.14.0 and memy v0.4.2.
+The tested dependency profile is contexty v0.14.2 and memy v0.5.1.
+memy v0.5.0 changed its storage format. Move persistent memory with the
+[memy notice](https://github.com/skosovsky/memy/blob/v0.5.1/docs/releases/v0.5.0/NOTICE.md) first.
+contexty v0.14.0 rejects separately stored CompileManifest and SavedCompileRecord
+values from earlier versions, and the v0.11.1 example used v0.13.1. If you keep
+such records, move that archive before the upgrade as the
+[contexty notice](https://github.com/skosovsky/contexty/blob/v0.14.2/docs/releases/v0.14.0/NOTICE.md) describes.
+The bridge itself needs no code change for these two versions. Host code that
+calls memy or contexty directly follows the changes in their own notices.
 
 For a single artifact, supply the data role explicitly and use the host's
 token counter on the public wire form. For canonical memory keep Bridge.Run,
-Registry, Decode and PublicJSON. Declare the expected measured score scale.
+Registry, Decode and PublicJSON. PublicJSON now accepts only the user and tool
+roles and valid UTF-8, and returns ragy.ErrInvalidArgument otherwise. v0.11.1
+serialized any role and replaced invalid bytes. Serialize other messages of the
+history in host code. Declare the expected measured score scale.
 Reciprocal rank is the application policy. Absent and measured-zero signals
-remain distinct. Incompatible scales fail before creating a search signal.
+remain distinct. Bridge.Run returns memy.ErrUnsupported for a measured score with
+another or undeclared scale and for a normalized score. v0.11.1 accepted them.
+A message ID that contains only spaces or invalid UTF-8, and a tokenizer name
+that contains only spaces, are refused before the search with memy.ErrInvalid.
+Invalid UTF-8 from Rewrite and a negative MeasureTokens result now return
+ragy.ErrInvalidArgument instead of memy.ErrInvalid: update errors.Is checks.
+The default text no longer contains the rank and the ID of a snippet. Set
+Options.Render.FormatSnippet to add them.
 Reconcile successful effects when access changes during publication.
 An empty recall publishes nothing.
 
 The durable extension remains host.retrieval-context/1 with its existing
-sidecar.schema.json. Snapshots with a nonblank message ID need no migration. Reject unknown
-formats. Revalidate access, revision and epoch before reusing retained data.
+sidecar.schema.json. Snapshots written by the
+bridge with a nonblank message ID need no migration. Decode now accepts only
+the structure that the bridge writes, both in the message and in the closed
+snapshot inside its extension payload. v0.11.1 also accepted a message with
+fields added by the host (Actor, SourceRefs, Origin, LLMCache,
+Annotations.Timestamp) or unknown fields. In both places it accepted some null,
+empty or omitted fields and field names in another letter case. Store
+output.Durable unchanged and keep host fields beside it.
+
+To recover such a stored message, work on a trusted copy:
+
+1. Decode the extension payload into bridge.Sidecar[U] with json.Unmarshal and
+   replace the payload with the json.Marshal result. Keep the digest: it still
+   detects a changed value.
+2. Read the message with contexty.UnmarshalMessageJSON and Registry, clear the
+   host fields and encode it again with contexty.MarshalMessageJSON.
+3. Check the result with Decode. If any step fails, rebuild the message from
+   trusted sources.
+
+Reject unknown formats. Revalidate access, revision and epoch before reusing
+retained data.
 Never treat a digest as proof of current authorization. Decode now rejects
 every relation that contradicts renderer behavior, even with a recomputed
 digest. This includes a complete or resource-limited status that leaves an

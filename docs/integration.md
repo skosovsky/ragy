@@ -22,7 +22,7 @@ Every request selects an explicit Read binding. `UnrestrictedRead()` chooses cur
 
 The pipeline applies post-processors and terminal threshold/TopK to the returned authoritative set. Non-nil empty sets remain empty even when an error contains earlier documents. `PartialFailureError.Result` is a synchronized diagnostic view; do not use it as a second delivery channel. Read Coverage and error are independent: an error-free partial publication can still have incomplete coverage. See [errors and recovery](errors-and-recovery.md).
 
-The executable [planner](../examples/planner/vector_bm25_aggregate/main.go) and [resilience](../examples/resilience/rescue_search/main.go) examples show typed composition. They are separate development modules, not publishable adapter modules.
+The executable [planner](../examples/planner/vector_bm25_aggregate/main.go) and [resilience](../examples/resilience/rescue_search/main.go) examples show typed composition. They are separate modules, released with the same version. They are not adapters.
 
 ## Scores, identity and fusion
 

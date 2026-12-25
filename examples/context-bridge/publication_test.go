@@ -177,3 +177,16 @@ func checkFinalBoundary(t *testing.T, empty bool, total, before int) {
 		}
 	}
 }
+
+// Deduplication would drop an input without a durable record of the choice.
+func TestRunRejectsRendererDedup(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	f.b.Options.Render.DedupKey = func(d retrieval.Document[metadata]) string { return d.ID }
+	// Act
+	out, err := f.b.Run(t.Context())
+	// Assert
+	if !errors.Is(err, memy.ErrInvalid) || out.Public != nil || len(f.sink.data) != 0 {
+		t.Fatalf("got %v, want an invalid configuration without publication", err)
+	}
+}

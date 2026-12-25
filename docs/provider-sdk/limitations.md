@@ -34,10 +34,18 @@ this entry, contract/matrix/docs and mapping. Replace with corrected-behavior
 assertions only after reproducing upstream correction. Never Skip/xfail a probe
 or reconstruct precision by marshaling a rounded DTO. Never use private SDK APIs.
 
+SDK-L13 — OpenAI Go v4 is not used. [v4.16.1](https://github.com/openai/openai-go/blob/v4.16.1/docs/MIGRATION_4.0.0.md)
+refuses to send a key over HTTP. `WithUnsafeAllowHTTP` permits loopback addresses only and then bypasses the transport
+of the host. `adapters/openai/compatible` promises both a key for a server in a private network and the transport of the
+host, so all OpenAI packages stay on v3.111.0. On 2026-12-25 v3 was neither deprecated nor retracted. Measured with a local
+fixture: v3 sent the key to a private host name through the transport of the host, v4 returned an error before the request.
+Recheck when v3 is deprecated or gets a security report, or when v4 accepts such a server.
+
 SDK-L12 — Cohere v2.20.1 rerank. The [error decoder](https://github.com/cohere-ai/cohere-go/blob/v2.20.1/internal/error_decoder.go)
 reads the whole body of a status from 400 first. When the body is cut off, it returns the read error and drops the
 received status, so `core.APIError` is missing. The transport of `NewSDK` ends such a body early instead of failing, and
 the status stays. `TestSDKL12CutOffErrorBody` pins the SDK, `TestStatusIsKeptWhenItsBodyIsCutOff` the adapter.
+A cut-off 3xx answer loses its status too, and there the adapter returns ErrProtocol without `core.APIError`.
 Recheck on upgrade.
 
 SDK-L11 — OpenAI v3.111.0 / embeddings. The [request code](https://github.com/openai/openai-go/blob/v3.111.0/internal/requestconfig/requestconfig.go)

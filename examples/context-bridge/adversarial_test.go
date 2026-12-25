@@ -10,8 +10,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
+	"github.com/skosovsky/contexty"
 	"github.com/skosovsky/memy"
 
 	bridge "github.com/skosovsky/ragy/examples/context-bridge"
@@ -239,6 +241,89 @@ func TestDecodeWireIdentity(t *testing.T) {
 			// Assert
 			if err == nil || len(got.Durable) != 0 {
 				t.Fatal("accepted invalid snapshot")
+			}
+		})
+	}
+}
+
+// The sidecar stays intact, so only the text comparison can reject this message.
+func TestDecodeBindsPublicText(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	out, err := f.b.Run(t.Context())
+	check(t, err)
+	var wire map[string]json.RawMessage
+	check(t, json.Unmarshal(out.Durable, &wire))
+	replacePublicText(t, wire, out.Evidence.Text, out.Evidence.Text+" forged")
+	raw, err := json.Marshal(wire)
+	check(t, err)
+	// Act
+	got, err := bridge.Decode[uncertainty](t.Context(), raw, bridge.Registry[uncertainty]("host.uncertainty/1"))
+	// Assert
+	if err == nil || len(got.Durable) != 0 {
+		t.Fatal("accepted a forged public text")
+	}
+}
+
+func TestDecodeRejectsForeignEnvelopeSpelling(t *testing.T) {
+	f := newFixture(t)
+	out, err := f.b.Run(t.Context())
+	check(t, err)
+	registry := bridge.Registry[uncertainty]("host.uncertainty/1")
+	for _, tc := range []struct{ name, from, to string }{
+		{"unknown", `"id":"message"`, `"id":"message","tenant":"x"`},
+		{"null", `"id":"message"`, `"id":"message","actor":null`},
+		{"empty", `"id":"message"`, `"id":"message","source_refs":[]`},
+		{"case", `"id":"message"`, `"Id":"message"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			raw := bytes.Replace(out.Durable, []byte(tc.from), []byte(tc.to), 1)
+			// Act
+			_, rejected := bridge.Decode[uncertainty](t.Context(), raw, registry)
+			msg, err := contexty.UnmarshalMessageJSON(raw, contexty.MessageCodec{Extensions: registry})
+			check(t, err)
+			restored, err := contexty.MarshalMessageJSON(msg, contexty.MessageCodec{Extensions: registry})
+			check(t, err)
+			_, err = bridge.Decode[uncertainty](t.Context(), restored, registry)
+			// Assert: the documented recovery path makes the message readable.
+			if bytes.Equal(raw, out.Durable) || rejected == nil {
+				t.Fatal("accepted a foreign message structure")
+			}
+			check(t, err)
+		})
+	}
+}
+
+func TestDecodeRejectsHostEnvelopeFields(t *testing.T) {
+	f := newFixture(t)
+	out, err := f.b.Run(t.Context())
+	check(t, err)
+	registry := bridge.Registry[uncertainty]("host.uncertainty/1")
+	stamp := time.Unix(1, 0).UTC()
+	for _, tc := range []struct {
+		name  string
+		edit  func(*contexty.Message)
+		valid bool
+	}{
+		{"unchanged", func(*contexty.Message) {}, true},
+		{"actor", func(m *contexty.Message) { m.Actor = &contexty.Actor{ID: "a"} }, false},
+		{"source-refs", func(m *contexty.Message) { m.SourceRefs = []contexty.SourceRef{{ID: "a"}} }, false},
+		{"origin", func(m *contexty.Message) { m.Origin = &contexty.MessageOrigin{TemplateID: "a"} }, false},
+		{"cache", func(m *contexty.Message) { m.LLMCache = &contexty.CachePolicyRef{Type: "ephemeral"} }, false},
+		{"timestamp", func(m *contexty.Message) { m.Annotations.Timestamp = &stamp }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			msg := out.Message.Clone()
+			tc.edit(&msg)
+			raw, err := contexty.MarshalMessageJSON(msg, contexty.MessageCodec{Extensions: registry})
+			check(t, err)
+			// Act
+			_, err = bridge.Decode[uncertainty](t.Context(), raw, registry)
+			// Assert
+			if (err == nil) != tc.valid {
+				t.Fatalf("error %v, want valid %t", err, tc.valid)
 			}
 		})
 	}

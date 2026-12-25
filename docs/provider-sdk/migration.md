@@ -1,7 +1,10 @@
 # Migration to official provider SDKs
 
-This breaks adapter constructors. Core, BYOT ports and execution/delivery APIs
-are unchanged. Do not reuse a vector space identity for a different revision,
+For the changes from v0.11.1 to v0.12.0 start with the [v0.12.0 notice](../releases/v0.12.0/NOTICE.md).
+The SDK clients below came with v0.11.0, only `rerank.NewSDK` is new in v0.12.0.
+
+The move to SDK clients breaks adapter constructors. It does not change core, BYOT ports
+and execution/delivery APIs. Do not reuse a vector space identity for a different revision,
 preprocessing or dimension. The SDK model string is not compatibility evidence.
 
 Before: `dense.New(dense.Config{APIKey:key, BaseURL:url, HTTPClient:httpClient,
@@ -58,7 +61,7 @@ ranker, err := rerank.New[Meta](rerank.Config{SDK:sdk, Model:model, Limits:limit
 
 URL excludes `/v2`: V2.Rerank adds it. `rerank.DefaultBaseURL` now equals the SDK origin. All-document top_n is explicit; host selects
 final top-N. Partial responses reject and preserve observable billing. Scores are
-model-native, not probabilities. Reject documents above a host-defined limit before dispatch to avoid silent truncation. Search units or input tokens ≥ 2^53 yield ErrProtocol and leave that counter unknown; a valid other counter is kept.
+model-native, not probabilities. Reject documents above a host-defined limit before dispatch: the service may truncate them, and the adapter does not report it. Search units or input tokens ≥ 2^53 yield ErrProtocol and leave that counter unknown; a valid other counter is kept.
 
 Host owns credentials, SDK/HTTP client, endpoints, transport and lifecycle. Do not
 mutate borrowed clients while calls run. Adapter overrides SDK retries per call

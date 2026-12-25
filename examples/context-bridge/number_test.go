@@ -11,6 +11,7 @@ import (
 	"github.com/skosovsky/memy"
 
 	bridge "github.com/skosovsky/ragy/examples/context-bridge"
+	"github.com/skosovsky/ragy/retrieval"
 )
 
 // TestDecodeNumberCostIsBounded guards B8-01: JSON Schema expands a number into
@@ -140,4 +141,42 @@ func manyBackends(n int) []memy.Coverage {
 		coverage = append(coverage, memy.Coverage{Backend: "backend-" + strconv.Itoa(i), Status: "ready"})
 	}
 	return coverage
+}
+
+// TestDecodeAcceptsRespelledNumbers guards B15-01: a store may keep every number
+// and still write it differently, as Python, C libraries and decimal columns do.
+func TestDecodeAcceptsRespelledNumbers(t *testing.T) {
+	const written = `"score":3.2e-7`
+	// Arrange
+	f := newFixture(t)
+	for i := range f.batch.Documents {
+		d := &f.batch.Documents[i]
+		d.Score, d.ScoreState, d.ScoreSemantics = 3.2e-7, retrieval.ScorePresent, "native"
+	}
+	out, err := f.b.Run(t.Context())
+	check(t, err)
+	if !strings.Contains(string(out.Durable), written) {
+		t.Fatal("fixture score mismatch")
+	}
+	for _, tc := range []struct {
+		name, score string
+		valid       bool
+	}{
+		{"python", "3.2e-07", true},
+		{"decimal", "0.00000032", true},
+		{"seventeen-digits", "3.2000000000000001e-07", true},
+		{"other-value", "3.3e-7", false},
+	} {
+		for path, decode := range decodePaths() {
+			t.Run(tc.name+"/"+path, func(t *testing.T) {
+				// Act
+				raw := strings.ReplaceAll(string(out.Durable), written, `"score":`+tc.score)
+				err := decode(t.Context(), []byte(raw))
+				// Assert
+				if (err == nil) != tc.valid {
+					t.Fatalf("error %v, want valid %t", err, tc.valid)
+				}
+			})
+		}
+	}
 }

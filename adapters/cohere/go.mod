@@ -8,8 +8,8 @@ require (
 )
 
 require (
-	github.com/aws/aws-sdk-go-v2 v1.51.1 // indirect
-	github.com/aws/smithy-go v1.31.2 // indirect
+	github.com/aws/aws-sdk-go-v2 v1.51.2 // indirect
+	github.com/aws/smithy-go v1.32.1 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 )
 

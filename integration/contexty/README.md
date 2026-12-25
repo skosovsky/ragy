@@ -2,11 +2,13 @@
 
 Install `github.com/skosovsky/ragy/integration/contexty@v0.12.0` with the
 matching ragy root. The package name is `ragycontext`. The module uses
-contexty v0.14.0 and requires no memory engine.
+contexty v0.14.2 and requires no memory engine.
 
 Use the same read binding that authorized the artifact. This example assumes
 a host tokenizer and a transport that sends one data message unchanged.
 The host supplies a unique ID, enforces its request budget and owns history.
+Put a message with the tool role in Memory or Tools: contexty v0.14.2 refuses
+this plain text message in History and Pending.
 
 ```go
 p, err := ragycontext.Build(ctx, read, artifact, ragycontext.Options{
