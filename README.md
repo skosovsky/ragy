@@ -2,6 +2,8 @@
 
 Ragy is a typed, capability-specific retrieval toolkit for host-defined business types. It provides filters, dense/lexical/tensor/graph retrieval, explicit composition and bounded source-aware recipes. Provider/storage adapters are separate modules. Hosts own IAM, original source retention, models/prompts, native drivers, billing, agent/tool loops and scheduling.
 
+For contributors see the [documentation index](docs/README.md) and [development instructions](AGENTS.md). Run `make setup` once and `make check` before a commit.
+
 ## Install and run locally
 
 The core module requires Go **1.27.5 or later** (`go.mod`). CI compiler and linter versions are pinned in `.github/workflows/ci.yml`; record the actual compiler/profile for your deployment. Rebuild existing binaries with the updated compiler. CI checks each module independently with GOWORK=off using lint, race, integration, e2e and vulnerability profiles. Reachable vulnerabilities and scanner errors block acceptance. Record import-only findings separately. See [verification](docs/verification.md) for the workspace cross-check. The core has no external runtime dependency. Choose a reviewed module version when reproducibility is required.

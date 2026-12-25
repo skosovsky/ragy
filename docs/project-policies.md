@@ -6,7 +6,7 @@ Inventory at remediation T20, 2026-10-07. These statements describe current repo
 |---|---|
 | License | No root LICENSE is present. The owner must choose the license and permitted distribution terms before publication requires them. A license header on third-party tooling configuration does not license ragy. This remediation deliberately does not select a license. |
 | Versioning | Release tool derives versions from remote root tags: patch increments patch; incompatible v0 change increments minor. v2+ is rejected until a reviewed semantic import-version migration. Adapter tags share the candidate version with directory prefixes. |
-| Changelog | No maintained root CHANGELOG exists. Signed commit history and dated remediation evidence record these changes; they are not a promised public release-note policy. Owner selects the maintained release-note convention. |
+| Changelog | No maintained root CHANGELOG exists. Git history and dated remediation evidence record these changes; they are not a promised public release-note policy. Owner selects the maintained release-note convention. |
 | Contribution | Local working contract is spec/contract first, typed host payloads, AAA regression tests and scoped verification. Required repository instructions apply. No external contribution/license-assignment policy is asserted. |
 | Security reporting | No owner-approved private reporting address/channel or response SLA is present. Do not infer one from commit email or invent one. Owner must establish the channel before offering public security reporting. |
 

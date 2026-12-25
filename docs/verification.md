@@ -16,6 +16,11 @@ and record the two skips separately. They never count as passed tests.
 
 | Command | Scope |
 |---|---|
+| `make setup` | Install pinned tools and the PDF environment in .tools and download Go dependencies. On a fresh Debian container start with `bash scripts/setup.sh`. |
+| `make build`, `make vet` | Compile or vet every module independently. |
+| `make fmt` | Apply the repository formatters. Review the diff before committing. |
+| `make check` | Run build, vet, lint (including formatting) and race tests. Requires a populated cache. |
+| `make run` | Run the local BM25 example without credentials. |
 | `make modules` | List all discovered development modules. |
 | `make test` | Fresh ordinary race tests across all modules. |
 | `make test-integration` | Files with integration build tag; execute TestIntegration… functions only. |
