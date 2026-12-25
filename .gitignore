@@ -14,3 +14,17 @@ tmp/
 __pycache__/
 /examples/local-models/local-models
 /examples/rerankers/rerankers
+
+# Local configuration, development tools and private task evidence
+.env
+.env.*
+!.env.example
+/.tools/
+/.cache/
+/.cursor/
+.venv/
+*.out
+*.log
+/bin/
+/dist/
+Thumbs.db
