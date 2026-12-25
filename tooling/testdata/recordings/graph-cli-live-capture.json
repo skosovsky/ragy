@@ -228,7 +228,7 @@
                 "item": {
                   "id": "item_0",
                   "type": "error",
-                  "message": "Under-development features enabled: skip_host_skill_discovery. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in /Users/skosovsky/.codex/config.toml."
+                  "message": "Under-development features enabled: skip_host_skill_discovery. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in <HOME>/.codex/config.toml."
                 }
               },
               {
@@ -479,7 +479,7 @@
                 "item": {
                   "id": "item_0",
                   "type": "error",
-                  "message": "Under-development features enabled: skip_host_skill_discovery. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in /Users/skosovsky/.codex/config.toml."
+                  "message": "Under-development features enabled: skip_host_skill_discovery. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in <HOME>/.codex/config.toml."
                 }
               },
               {
@@ -730,7 +730,7 @@
                 "item": {
                   "id": "item_0",
                   "type": "error",
-                  "message": "Under-development features enabled: skip_host_skill_discovery. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in /Users/skosovsky/.codex/config.toml."
+                  "message": "Under-development features enabled: skip_host_skill_discovery. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in <HOME>/.codex/config.toml."
                 }
               },
               {
@@ -1004,7 +1004,7 @@
                 "item": {
                   "id": "item_0",
                   "type": "error",
-                  "message": "Under-development features enabled: skip_host_skill_discovery. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in /Users/skosovsky/.codex/config.toml."
+                  "message": "Under-development features enabled: skip_host_skill_discovery. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in <HOME>/.codex/config.toml."
                 }
               },
               {
@@ -4797,7 +4797,7 @@
               "item": {
                 "id": "item_0",
                 "type": "error",
-                "message": "Under-development features enabled: skip_host_skill_discovery. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in /Users/skosovsky/.codex/config.toml."
+                "message": "Under-development features enabled: skip_host_skill_discovery. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in <HOME>/.codex/config.toml."
               }
             },
             {
@@ -6433,7 +6433,7 @@
               "item": {
                 "id": "item_0",
                 "type": "error",
-                "message": "Under-development features enabled: skip_host_skill_discovery. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in /Users/skosovsky/.codex/config.toml."
+                "message": "Under-development features enabled: skip_host_skill_discovery. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in <HOME>/.codex/config.toml."
               }
             },
             {
@@ -6535,7 +6535,7 @@
               "item": {
                 "id": "item_0",
                 "type": "error",
-                "message": "Under-development features enabled: skip_host_skill_discovery. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in /Users/skosovsky/.codex/config.toml."
+                "message": "Under-development features enabled: skip_host_skill_discovery. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in <HOME>/.codex/config.toml."
               }
             },
             {
@@ -6642,7 +6642,7 @@
               "item": {
                 "id": "item_0",
                 "type": "error",
-                "message": "Under-development features enabled: skip_host_skill_discovery. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in /Users/skosovsky/.codex/config.toml."
+                "message": "Under-development features enabled: skip_host_skill_discovery. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in <HOME>/.codex/config.toml."
               }
             },
             {
