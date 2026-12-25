@@ -526,7 +526,7 @@ func TestDiagnosticPreviewNeedsAModel(t *testing.T) {
 		root := makeFixture(t)
 		write(t, filepath.Join(root, "scripts/live.py"), read(t, filepath.Join(repoRoot(t), "scripts/live.py")))
 		preview := func(model string) (string, error) {
-			cmd := exec.CommandContext(t.Context(), "make", "live-list", "LIVE_PROBE="+tc.probe)
+			cmd := exec.CommandContext(t.Context(), "make", "--no-print-directory", "live-list", "LIVE_PROBE="+tc.probe)
 			cmd.Dir = root
 			cmd.Env = append(os.Environ(), tc.variable+"="+model)
 			out, err := cmd.CombinedOutput()

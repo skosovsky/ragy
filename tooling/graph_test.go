@@ -50,7 +50,7 @@ func TestGraphRejectsDowngrade(t *testing.T) {
 	write(
 		t,
 		filepath.Join(dir, "go.mod"),
-		[]byte("module example.invalid/client\n\ngo 1.27.5\n\nrequire golang.org/x/net v0.60.0\n"),
+		read(t, filepath.Join(repoRoot(t), "tooling/testdata/downgrade.mod")),
 	)
 	command(t, dir, nil, "go", "mod", "download", "golang.org/x/net")
 	// Act.
