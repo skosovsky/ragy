@@ -4,9 +4,9 @@ go 1.27.5
 
 require (
 	github.com/openai/openai-go/v3 v3.111.0
-	github.com/skosovsky/ragy v0.0.0
-	github.com/skosovsky/ragy/adapters/observability/otel v0.0.0
-	github.com/skosovsky/ragy/adapters/openai v0.0.0
+	github.com/skosovsky/ragy v0.12.0
+	github.com/skosovsky/ragy/adapters/observability/otel v0.12.0
+	github.com/skosovsky/ragy/adapters/openai v0.12.0
 	go.opentelemetry.io/otel/sdk v1.48.0
 	go.opentelemetry.io/otel/trace v1.48.0
 )
@@ -27,9 +27,3 @@ require (
 	go.opentelemetry.io/otel/metric v1.48.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 )
-
-replace github.com/skosovsky/ragy => ../..
-
-replace github.com/skosovsky/ragy/adapters/openai => ../../adapters/openai
-
-replace github.com/skosovsky/ragy/adapters/observability/otel => ../../adapters/observability/otel

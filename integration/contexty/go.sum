@@ -1,5 +1,7 @@
 github.com/skosovsky/contexty v0.14.2 h1:pegMQNY2F1996awsjkRrklfGk+JgBO2SyCh0/JG7BLg=
 github.com/skosovsky/contexty v0.14.2/go.mod h1:uoFZKam56FLEE82JO62DD50Yf+ro/x2GpQ4ncqnwjlc=
+github.com/skosovsky/ragy v0.12.0 h1:hL2X6rjFaWkBaNLCv/LnqMamg1jq29dgfZ9EgFNNovo=
+github.com/skosovsky/ragy v0.12.0/go.mod h1:5u2tNqWFtqImP/9qc1FnsMhqiE5jGNfmsPCFgEPemOI=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 go.yaml.in/yaml/v3 v3.0.6 h1:zcDfvjXEqTQmpjniUBLc91xYJMB2c4QOFxEF/LCEckM=
