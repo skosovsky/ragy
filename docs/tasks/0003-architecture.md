@@ -1,7 +1,7 @@
 ---
 id: 0003
 title: "Архитектурный рефакторинг `ragy` v2.0 (Clean Break)"
-status: blocked
+status: superseded
 priority: low
 created: 2026-12-26
 ---
@@ -20,7 +20,9 @@ created: 2026-12-26
 
 ## Заметки
 
-Требуется подтверждение связи с реализацией. Исходное ТЗ устарело, выполнять его без сверки нельзя. Историческая запись. Старые API и планы могли быть заменены. Источник `.cursor/docs/task3.md`. Дата в шапке относится к переносу.
+В [`765eb2e`](https://github.com/skosovsky/ragy/commit/765eb2ec7ccb16405269f5e33746a0e05c274321) OpenTelemetry вынесен в отдельный модуль. Контракты поиска и маршрутизации заменены в [`77f5a51`](https://github.com/skosovsky/ragy/commit/77f5a51ceb598d666d50b7622a31cef01d64427f) и [`b6298ee`](https://github.com/skosovsky/ragy/commit/b6298eeaadcea64796994f2796d2f87deda5bdaa). Актуальные границы модулей описаны в [архитектуре](../architecture.md).
+
+Источник `.cursor/docs/task3.md`. Дата в шапке относится к переносу.
 
 ### Исходная постановка
 

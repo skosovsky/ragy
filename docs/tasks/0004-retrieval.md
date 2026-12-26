@@ -1,7 +1,7 @@
 ---
 id: 0004
 title: "Глобальный рефакторинг `ragy` (Стратегия \"Clear Break\")"
-status: blocked
+status: superseded
 priority: low
 created: 2026-12-26
 ---
@@ -20,7 +20,9 @@ created: 2026-12-26
 
 ## Заметки
 
-Требуется подтверждение связи с реализацией. Исходное ТЗ устарело, выполнять его без сверки нельзя. Историческая запись. Старые API и планы могли быть заменены. Источник `.cursor/docs/task4.md`. Дата в шапке относится к переносу.
+В [`ec8ce7c`](https://github.com/skosovsky/ragy/commit/ec8ce7c94aaa5fee5661f31fb8df4e2b64399566) разделены роли хранилищ и переработаны фильтры. Контракты поиска изменились в [`e91ea88`](https://github.com/skosovsky/ragy/commit/e91ea888256c65bbbd76c763a9b122b9c56b88e2) и [`d541ca7`](https://github.com/skosovsky/ragy/commit/d541ca710bdc7cb876467b6ae181af11ee11873c). Часть исходных критериев относится к удалённым API, включая семантический кеш.
+
+Источник `.cursor/docs/task4.md`. Дата в шапке относится к переносу.
 
 ### Исходная постановка
 
