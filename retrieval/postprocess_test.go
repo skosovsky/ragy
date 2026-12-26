@@ -107,27 +107,77 @@ func TestPipelineAppliesProcessors(t *testing.T) {
 	}
 }
 
-func TestPipelineAppliesTopKAfterGroupBy(t *testing.T) {
-	t.Parallel()
-
-	type meta struct {
-		Group string
-	}
-
-	docs := make([]Document[meta], 0, 10)
+func pairedGroupDocuments() []Document[ppMeta] {
+	docs := make([]Document[ppMeta], 0, 10)
 	for i := range 10 {
 		group := string(rune('a' + i/2))
-		docs = append(docs, Document[meta]{ScoreSemantics: "fixture-similarity", ScoreState: ScorePresent,
+		docs = append(docs, Document[ppMeta]{ScoreSemantics: "fixture-similarity", ScoreState: ScorePresent,
 			ID:      strconv.Itoa(i + 1),
 			Content: fmt.Sprintf("chunk-%d", i+1),
 			Score:   1.0 - float64(i)*0.05,
-			Meta:    meta{Group: group},
+			Meta:    ppMeta{Group: group},
 		})
 	}
 
-	pipeline, err := NewExecutionPipelineBuilder[struct{}, meta, NoExecutionMeta]().
-		WithRoot(BackendNode[struct{}, meta, NoExecutionMeta]{Backend: stubBackend[meta]{docs: docs}}).
-		WithPostProcessors(GroupBy(func(m meta) string { return m.Group }, DefaultMergeStrategy[meta]())).
+	return docs
+}
+
+type limitedGroupBackend struct{}
+
+func (limitedGroupBackend) Retrieve(_ context.Context, q Query[struct{}]) (ResultSet[ppMeta], error) {
+	docs := pairedGroupDocuments()
+	limit := min(len(docs), q.Options.BackendFetchLimit())
+	return NewResultSet(docs[:limit], DocumentIDResolver[ppMeta]{}), nil
+}
+
+func TestPipelineGroupByWithBackendFetchLimit(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name       string
+		fetchLimit int
+		wantGroups []string
+	}{
+		{"explicit limit leaves enough groups for TopK", 10, []string{"a", "b", "c"}},
+		{"default limit fetches only TopK documents", 0, []string{"a", "b"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			pipeline, err := NewExecutionPipelineBuilder[struct{}, ppMeta, NoExecutionMeta]().
+				WithRoot(BackendNode[struct{}, ppMeta, NoExecutionMeta]{Backend: limitedGroupBackend{}}).
+				WithPostProcessors(GroupBy(func(m ppMeta) string { return m.Group }, DefaultMergeStrategy[ppMeta]())).
+				Build()
+			if err != nil {
+				t.Fatalf("Build(): %v", err)
+			}
+			query := Query[struct{}]{Read: UnrestrictedRead(), Text: "query",
+				Options: RetrieveOptions{TopK: 3, FetchLimit: tc.fetchLimit}}
+
+			out, err := pipeline.Execute(context.Background(), query)
+
+			if err != nil {
+				t.Fatalf("Execute(): %v", err)
+			}
+			if out.Len() != len(tc.wantGroups) {
+				t.Fatalf("Len() = %d, want %d", out.Len(), len(tc.wantGroups))
+			}
+			for i, doc := range out.Documents() {
+				if want := tc.wantGroups[i]; doc.Meta.Group != want {
+					t.Errorf("group[%d] = %q, want %q", i, doc.Meta.Group, want)
+				}
+			}
+		})
+	}
+}
+
+func TestPipelineAppliesTopKAfterGroupBy(t *testing.T) {
+	t.Parallel()
+
+	docs := pairedGroupDocuments()
+	pipeline, err := NewExecutionPipelineBuilder[struct{}, ppMeta, NoExecutionMeta]().
+		WithRoot(BackendNode[struct{}, ppMeta, NoExecutionMeta]{Backend: stubBackend[ppMeta]{docs: docs}}).
+		WithPostProcessors(GroupBy(func(m ppMeta) string { return m.Group }, DefaultMergeStrategy[ppMeta]())).
 		Build()
 	if err != nil {
 		t.Fatalf("Build(): %v", err)
