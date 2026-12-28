@@ -83,3 +83,15 @@ Source, changed candidate, resume and CI never run provider probes. Their
 status defaults to NOT_RUN. A failed diagnostic is reported separately.
 Keep all local SDK contracts and graph preflight checks in the required
 matrix. See [diagnostic selection and limits](../LIVE.md).
+
+## Local workflow gate
+
+Before publication confirm that only the intended CI workflow is disabled
+(`gh workflow list --all --repo skosovsky/ragy --json id,path,state`,
+ID 250861767, .github/workflows/ci.yml, previously active). Check main rules.
+Stop on a required disabled status. Keep the YAML and run
+[make local-ci](../verification.md#local-github-actions) at the source SHA.
+Record the three check outcomes, including make compare. Complete missing
+Make checks locally and retain failed job evidence. Require all mandatory
+results before release. Repeat the workflow state check after publication.
+Only the owner should decide when to re-enable the original workflow.

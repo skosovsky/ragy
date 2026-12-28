@@ -26,6 +26,8 @@ ragy — библиотека Go для приложений, которые и�
 | Форматирование с записью | `make fmt` |
 | Линтер без записи | `make lint` |
 | Перед коммитом | `make check` |
+| Сравнение SDK и моста | `make compare` |
+| Локальный CI из HEAD | `make local-ci` (act и Docker, см. docs/verification.md) |
 
 В начале работы проверьте состояние Git и базовый `make check`. Для одной итерации подойдёт `make test MODULES=adapters/pdf`. Финальную проверку проведите без фильтра. Кэш зависимостей наполняет setup. Отдельно проверяйте изменённые модули в workspace по [инструкции](docs/verification.md).
 

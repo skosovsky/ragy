@@ -46,6 +46,8 @@ jobs:
           done
       - name: Local development checks
         run: make check
+      - name: Compare local SDK and published bridge dependencies
+        run: make compare
       - name: Scan standalone graphs
         run: make vuln
       - name: Integration tests

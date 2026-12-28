@@ -94,3 +94,10 @@ check:
 
 run:
 	@go run ./examples/local-bm25
+
+.PHONY: local-ci compare
+local-ci:
+	@bash scripts/local-ci.sh
+
+compare:
+	@python3 scripts/compare.py

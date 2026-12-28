@@ -110,3 +110,25 @@ After all release tags are available, set `RAGY_PUBLISHED_VERSION` to the exact
 version to repeat the published check. Both artifact profiles require a
 single ragy version after minimum version selection. Run `make test MODULES=tooling`
 to enforce the standalone x/net v0.64.0 and grpc v1.83.1 floors on selected graphs.
+
+## Local GitHub Actions
+
+Run `make local-ci` on a trusted commit after starting local Docker with a
+Unix socket. The integration suite creates disposable databases, so the
+runner has access to the Docker daemon. Tested configuration is act 0.2.97,
+Docker Engine 29.9.2, linux/arm64 and catthehacker/ubuntu:act-latest pinned
+by digest in [local-ci.sh](../scripts/local-ci.sh). Pull that digest first
+if missing. Use a fresh shell without credentials. The script clones HEAD
+without local changes, isolates HOME, ignores personal input files and runs
+only [ci.yml](../.github/workflows/ci.yml). It prints the SHA, fixtures and
+exit codes. There is one job, check, without a matrix or dependencies. The
+fixtures cover pull_request to main, push to main and push to v*. No tag is
+created. A skipped job is a failure. Keep logs outside the checkout.
+GitHub workflow 250861767 is disabled manually. Leave it disabled after releases.
+
+`make compare` repeats the OpenAI comparison and the bridge tests on
+disposable copies with GOWORK off. It needs access to public modules.
+The development replacements point inside each copy. The selected contexty
+versions are 0.14.2 and 0.14.4 with memy 0.5.1 in the example. See
+[SDK-L13](provider-sdk/limitations.md) and [0049](tasks/0049-cloud-readiness.md).
+Use the artifact profiles above for candidate and published modules.
