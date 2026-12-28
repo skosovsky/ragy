@@ -1,5 +1,6 @@
 # Mandatory profiles never inherit provider credentials or extra Go build tags.
 ifneq ($(MAKECMDGOALS),test-live)
+unexport $(filter OPENAI_%,$(.VARIABLES))
 unexport OPENAI_API_KEY JINA_API_KEY GEMINI_API_KEY COHERE_API_KEY VOYAGE_API_KEY
 unexport RAGY_LIVE_PROVIDERS RAGY_LIVE_GEMINI RAGY_PROVIDER_SMOKE RAGY_GEMINI_IMAGE
 ifneq ($(MAKECMDGOALS),live-list)

@@ -5,7 +5,10 @@ import shutil
 import subprocess
 import tempfile
 
-os.environ["GOWORK"] = "off"
+os.environ.update(GOWORK="off", GOENV="off", GOFLAGS="")
+for key in list(os.environ):
+    if key.startswith("OPENAI_"):
+        del os.environ[key]
 root = Path.cwd()
 
 
@@ -47,7 +50,7 @@ def sdk(module, mode):
                    'cfg := config(server.URL); cfg.SDK=newSDK("private-token",server.URL,server.Client())')
             change(path, "client, err := structured.New[payload](config(server.URL))",
                    'cfg := config(server.URL); cfg.SDK=newSDK("private-token",server.URL,server.Client()); client, err := structured.New[payload](cfg)')
-    run(module, "test", "-count=1", "-v", "-run", "^TestIntegrationSDK|^TestResponseFailuresPreserveKnownUsageWithoutRetry$", "./dense", "./structured")
+    run(module, "test", "-count=1", "-v", "-run", "^TestStructuredContextTransport$|^TestIntegrationSDK|^TestResponseFailuresPreserveKnownUsageWithoutRetry$", "./dense", "./structured")
 
 
 def bridge(module, version):

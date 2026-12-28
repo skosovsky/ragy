@@ -29,6 +29,9 @@ for ((i=0; i<GIT_CONFIG_COUNT; i++)); do
     value="GIT_CONFIG_VALUE_$i"
     settings+=("$key=${!key}" "$value=${!value}")
 done
+# Share only disposable build caches among the three runs of this SHA.
+cache=$(docker volume create)
+trap 'docker volume rm "$cache" >/dev/null; rm -rf "$tmp"' EXIT
 result=0
 for event in pull_request main tag; do
     case "$event" in
@@ -45,7 +48,9 @@ for event in pull_request main tag; do
         act "$trigger" -W .github/workflows/ci.yml -e "$tmp/event.json" \
         --container-architecture linux/arm64 -P "ubuntu-latest=$image" --pull=false \
         --secret-file /dev/null --env-file /dev/null --var-file /dev/null --input-file /dev/null \
-        --no-cache-server 2>&1 | tee "$tmp/job" || code=$?
+        --container-options "-v $cache:/var/cache/ragy" --container-daemon-socket /var/run/docker.sock \
+        --env GOCACHE=/var/cache/ragy/build --env GOMODCACHE=/var/cache/ragy/mod \
+        --env GOLANGCI_LINT_CACHE=/var/cache/ragy/lint --no-cache-server 2>&1 | tee "$tmp/job" || code=$?
     if ! grep -Eq 'Job succeeded|Job success' "$tmp/job"; then
         echo "Missing successful check job"
         result=1

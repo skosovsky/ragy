@@ -584,3 +584,25 @@ func TestLiveProviderSmoke(t *testing.T){
 		}
 	}
 }
+
+func TestCompareIsolatesOpenAIEnvironment(t *testing.T) {
+	// Arrange.
+	root := makeFixture(t)
+	write(
+		t,
+		filepath.Join(root, "scripts/compare.py"),
+		[]byte("import os\nassert not any(k.startswith('OPENAI_') for k in os.environ)\n"),
+	)
+	t.Setenv("OPENAI_CUSTOM_HEADERS", "X-Example: fixture")
+	t.Setenv("OPENAI_ADMIN_KEY", "fixture")
+	cmd := exec.CommandContext(t.Context(), "make", "compare")
+	cmd.Dir = root
+
+	// Act.
+	out, err := cmd.CombinedOutput()
+
+	// Assert.
+	if err != nil {
+		t.Fatalf("compare environment: %v %s", err, out)
+	}
+}
