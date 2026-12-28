@@ -132,3 +132,8 @@ The development replacements point inside each copy. The selected contexty
 versions are 0.14.2 and 0.14.4 with memy 0.5.1 in the example. See
 [SDK-L13](provider-sdk/limitations.md) and [0049](tasks/0049-cloud-readiness.md).
 Use the artifact profiles above for candidate and published modules.
+
+The workflow name includes ragy because act derives container and volume
+names from the workflow and job names. Run one ragy session per Docker daemon.
+The three events share an anonymous Docker volume for Go and lint caches
+only. The script removes its volume on exit.
