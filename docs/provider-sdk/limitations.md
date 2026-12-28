@@ -34,12 +34,33 @@ this entry, contract/matrix/docs and mapping. Replace with corrected-behavior
 assertions only after reproducing upstream correction. Never Skip/xfail a probe
 or reconstruct precision by marshaling a rounded DTO. Never use private SDK APIs.
 
-SDK-L13 — OpenAI Go v4 is not used. [v4.16.1](https://github.com/openai/openai-go/blob/v4.16.1/docs/MIGRATION_4.0.0.md)
-refuses to send a key over HTTP. `WithUnsafeAllowHTTP` permits loopback addresses only and then bypasses the transport
-of the host. `adapters/openai/compatible` promises both a key for a server in a private network and the transport of the
-host, so all OpenAI packages stay on v3.111.0. On 2026-12-25 v3 was neither deprecated nor retracted. Measured with a local
-fixture: v3 sent the key to a private host name through the transport of the host, v4 returned an error before the request.
-Recheck when v3 is deprecated or gets a security report, or when v4 accepts such a server.
+SDK-L13 — retain [v3.111.0](https://github.com/openai/openai-go/blob/v3.111.0/option/requestoption.go).
+Run `make compare` for the same compatible adapter with v3, an import-only
+upgrade to [v4.16.1](https://github.com/openai/openai-go/blob/v4.16.1/option/requestoption.go)
+and its [local development option](https://github.com/openai/openai-go/blob/v4.16.1/option/unsafe_http.go).
+On 2026-12-28 the versions were unchanged since the previous check.
+Counts below are application RoundTripper / direct loopback listener.
+A zero pair means rejection before dispatch. Credentials are synthetic.
+
+| Base URL | Key | v3 | v4 | v4 WithUnsafeAllowHTTP |
+|---|---|---|---|---|
+| HTTPS | absent or Bearer | 1/0 | 1/0 | 1/0 |
+| HTTP loopback | absent | 1/0 | 1/0 | 1/0 |
+| HTTP private name | absent | 1/0 | 1/0 | 1/0 |
+| HTTP loopback | Bearer | 1/0 | 0/0 | 0/1 |
+| HTTP private name | Bearer | 1/0 | 0/0 | 0/0 |
+
+The [migration guide](https://github.com/openai/openai-go/blob/v4.16.1/docs/MIGRATION_4.0.0.md#authenticated-http)
+and [transport implementation](https://github.com/openai/openai-go/blob/v4.16.1/internal/requestconfig/credential_transport.go)
+explain the dedicated connection. There is no public v4.16.1 option for
+authenticated private HTTP with a host transport. Prefer HTTPS for credentials.
+Do not inject a key after the SDK checks. A future HTTPS requirement would
+require TLS termination at compatible servers and explicit migration approval.
+Splitting the compatible package onto v3 would retain two SDKs and would
+still require migrating the public dense and structured SDK pointers and
+the conformance and resilience examples. Official HTTPS embeddings and
+chat with a strict schema work in both versions. Revisit on a new transport
+option, v3 deprecation, security advisory or an approved API change.
 
 SDK-L12 — Cohere v2.20.1 rerank. The [error decoder](https://github.com/cohere-ai/cohere-go/blob/v2.20.1/internal/error_decoder.go)
 reads the whole body of a status from 400 first. When the body is cut off, it returns the read error and drops the

@@ -35,3 +35,18 @@ one supported model. Diagnostic records include UTC time, revision, probe,
 model, status, reason and probe attempts. Known input tokens and billed
 units are reported independently, including for rejected responses.
 The runner never infers monetary cost from units.
+
+## Local coverage for task 0049
+
+Run `make test MODULES="adapters/openai adapters/jina adapters/gemini adapters/cohere adapters/tei adapters/voyage examples/rerankers examples/local-models"`
+and `make compare`. The [mapping](provider-sdk/matrix.md) describes the public calls.
+All external diagnostics for this comparison are NOT_RUN. No project or spending limit was approved.
+
+| Provider | Local fixtures | Optional probe coverage |
+|---|---|---|
+| OpenAI | dense, chat with structured schema, compatible with optional key (16) | dense only |
+| Jina | v3, v5 small/nano (14), tensor, reranker v3.5 (20) | dense, tensor, rerank separately |
+| Gemini | 001 and 2 migration (18), multimodal bytes and order | separate text models and PNG |
+| Cohere | rerank v5 fast/pro, invalid ranking and usage (15) | one model per run |
+| TEI | rerank raw/sigmoid, local TopN (17), compatible embeddings | no probe |
+| Voyage | grouped documents and queries, scope and order (19) | contextual group |

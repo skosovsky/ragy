@@ -1,0 +1,111 @@
+package compatible_test
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/skosovsky/ragy/adapters/openai/compatible"
+	"github.com/skosovsky/ragy/embedding"
+)
+
+type observedBody struct {
+	io.Reader
+	closed atomic.Bool
+}
+
+func (b *observedBody) Close() error { b.closed.Store(true); return nil }
+
+func TestSDKL13(t *testing.T) {
+	for _, endpoint := range []string{"https://service.invalid", "http://private.invalid", "loopback"} {
+		for _, key := range []string{"", "fixture"} {
+			t.Run(endpoint+"/"+key, func(t *testing.T) {
+				// Arrange. The local listener and application transport count independently.
+				var direct, host atomic.Int32
+				auth := ""
+				if key != "" {
+					auth = "Bearer " + key
+				}
+				check := func(r *http.Request) {
+					if r.Header.Get("Authorization") != auth || len(r.Header.Values("Authorization")) != min(1, len(key)) ||
+						r.Header.Get("Content-Type") != "application/json" || r.Method != "POST" || r.URL.Path != "/v1/embeddings" {
+						t.Error("incorrect headers or endpoint")
+					}
+				}
+				base := endpoint
+				if endpoint == "loopback" {
+					s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+						direct.Add(1)
+						check(r)
+						w.Header().Set("Content-Type", "application/json")
+						_, _ = io.WriteString(w, two)
+					}))
+					defer s.Close()
+					base = s.URL
+				}
+				body := &observedBody{Reader: strings.NewReader(two)}
+				rt := answeringTransport(func(r *http.Request) *http.Response {
+					host.Add(1)
+					check(r)
+					return &http.Response{Request: r, StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: body}
+				})
+				c, err := compatible.New(compatible.Config{BaseURL: base + "/v1", Space: space(), APIKey: key, HTTPClient: &http.Client{Transport: rt}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				req := texts(embedding.Document, "a", "b")
+				ctx, cancel := context.WithCancel(t.Context())
+				cancel()
+
+				// Act.
+				_, stopped := c.Embed(ctx, req)
+				before := direct.Load() + host.Load()
+				result, err := c.Embed(t.Context(), req)
+
+				// Assert.
+				t.Logf("transport=%d direct=%d error=%v closed=%t", host.Load(), direct.Load(), err, body.closed.Load())
+				if !errors.Is(stopped, context.Canceled) || before != 0 {
+					t.Fatal("cancellation")
+				}
+				wantHost, wantDirect := int32(1), int32(0)
+				if "@MODE@" != "v3" && key != "" && strings.HasPrefix(base, "http:") {
+					wantHost = 0
+					if "@MODE@" == "opt" && endpoint == "loopback" {
+						wantDirect = 1
+					}
+				}
+				if host.Load() != wantHost || direct.Load() != wantDirect || (err == nil) != (wantHost+wantDirect == 1) ||
+					body.closed.Load() != (wantHost == 1) || len(result.Embeddings) != 2*int(wantHost+wantDirect) {
+					t.Fatal("SDK-L13 observation changed")
+				}
+			})
+		}
+	}
+}
+
+func TestSDKL13Malformed(t *testing.T) {
+	// Arrange.
+	body := &observedBody{Reader: strings.NewReader("{")}
+	var calls atomic.Int32
+	rt := answeringTransport(func(r *http.Request) *http.Response {
+		calls.Add(1)
+		return &http.Response{Request: r, StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: body}
+	})
+	c, err := compatible.New(compatible.Config{BaseURL: "https://service.invalid/v1", Space: space(), APIKey: "fixture", HTTPClient: &http.Client{Transport: rt}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Act.
+	result, err := c.Embed(t.Context(), texts(embedding.Document, "a", "b"))
+
+	// Assert.
+	if err == nil || len(result.Embeddings) != 0 || !body.closed.Load() || calls.Load() != 1 {
+		t.Fatalf("malformed response: err=%v closed=%t calls=%d", err, body.closed.Load(), calls.Load())
+	}
+}
