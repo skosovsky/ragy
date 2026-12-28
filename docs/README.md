@@ -96,3 +96,9 @@ created: 2026-12-26
 | [0046](tasks/0046-v012-19-voyage-context.md) | done | 19 · P2 · Реализовать контекстные эмбеддинги Voyage AI |
 | [0047](tasks/0047-v012-20-jina-rerank.md) | done | 20 · P2 · Реализовать Jina Reranker |
 | [0048](tasks/0048-v012-21-notice-and-acceptance.md) | done | 21 · Проверить полный переход v0.11.1 → v0.12.0 и подготовить NOTICE |
+
+## Текущая работа
+
+| ID | Статус | Задача |
+|---|---|---|
+| [0049](tasks/0049-cloud-readiness.md) | in-progress | OpenAI Go v4 и матрица провайдеров |
