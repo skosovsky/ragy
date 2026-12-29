@@ -101,4 +101,4 @@ created: 2026-12-26
 
 | ID | Статус | Задача |
 |---|---|---|
-| [0049](tasks/0049-cloud-readiness.md) | in-progress | OpenAI Go v4 и матрица провайдеров |
+| [0049](tasks/0049-cloud-readiness.md) | done | OpenAI Go v4 и матрица провайдеров |
