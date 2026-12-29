@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/openai/openai-go/v3 v3.111.0
-	github.com/skosovsky/ragy v0.0.0
+	github.com/skosovsky/ragy v0.12.3
 	golang.org/x/net v0.65.0
 )
 
@@ -16,5 +16,3 @@ require (
 	github.com/tidwall/sjson v1.2.12 // indirect
 	golang.org/x/text v0.45.0 // indirect
 )
-
-replace github.com/skosovsky/ragy => ../..

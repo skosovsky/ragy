@@ -6,6 +6,10 @@ github.com/coder/websocket v1.8.17 h1:nA5x7JVYEZI8GU0EG97skw9fhLA7pmsODOSM8En1Jd
 github.com/coder/websocket v1.8.17/go.mod h1:slZlZ2RCpBuY7SoXP2ua+STdhFHqyi8S9HbNrP06H18=
 github.com/openai/openai-go/v3 v3.111.0 h1:RIMqCxOABWIq2ht4QxVELHA/W3YfRGNtJYaRNdStwGI=
 github.com/openai/openai-go/v3 v3.111.0/go.mod h1:KCeYk1MPEj+nMO1zwjdhg04u7OUbBcsTXBKlbF45oHI=
+github.com/skosovsky/ragy v0.12.3 h1:uOViLRCvhGiNES5pJlvK6BX2hpmvHZHl74YTLFq3hvg=
+github.com/skosovsky/ragy v0.12.3/go.mod h1:5u2tNqWFtqImP/9qc1FnsMhqiE5jGNfmsPCFgEPemOI=
+github.com/skosovsky/ragy/adapters/openai v0.12.3 h1:RrDA3dEyLhuPTdsUWgbaEf9SpwgUKsBZFTQ4ccId4MA=
+github.com/skosovsky/ragy/adapters/openai v0.12.3/go.mod h1:Xsqs80FDjgjJOwWiNDd6SnuaKbGmQwtlEPKRR5cHAlw=
 github.com/tidwall/gjson v1.22.1 h1:7Pb2Vb+GahAqKUJJL3BwwjteySe1tmxWFLx8gJswsfI=
 github.com/tidwall/gjson v1.22.1/go.mod h1:rbwGBUhZrD09+6ibCTG3tKjaCn0uvSI30rR5sv0sS/Y=
 github.com/tidwall/match v1.2.2 h1:/Di2ayzKfDZxY4yceoenMLEpBlWiA+8Rl1ExGGvthU0=

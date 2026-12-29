@@ -2,16 +2,10 @@ module github.com/skosovsky/ragy/examples/local-models
 
 go 1.27.5
 
-replace github.com/skosovsky/ragy => ../..
-
-replace github.com/skosovsky/ragy/adapters/openai => ../../adapters/openai
-
-replace github.com/skosovsky/ragy/adapters/tei => ../../adapters/tei
-
 require (
-	github.com/skosovsky/ragy v0.0.0
-	github.com/skosovsky/ragy/adapters/openai v0.0.0
-	github.com/skosovsky/ragy/adapters/tei v0.0.0
+	github.com/skosovsky/ragy v0.12.3
+	github.com/skosovsky/ragy/adapters/openai v0.12.3
+	github.com/skosovsky/ragy/adapters/tei v0.12.3
 )
 
 require (
